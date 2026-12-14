@@ -6,3 +6,6 @@ S001 adoption actually applied with `rar.py adopt --profile node --risk critical
 
 ## Update 2026-12-14 (S110–S190)
 ADR-001 ACCEPTED by owner: Fastify 5 + TypeScript + plain SQL + PostgreSQL (history kept in the ADR). Stack chain verified: PR #2 (`0fcb869`, base main, mergeable) → PR #3 (`411245a`, CI green) → branch `ai/S110-S190-foundation-completion` (PR #4). S110, S120, S130, S140 delivered; S190 foundation acceptance PASS for the applicable P1 scope: unit 18/18, PostgreSQL 74/74, browser 17/17, npm audit 0, RAR scan high 0. NOT_RUN items listed in `docs/phase1/S190_FOUNDATION_ACCEPTANCE.md`. Nothing merged or deployed. Next: owner reviews and merges #2 → #3 → #4 and approves S190; then S200/S210.
+
+## Update 2026-12-14 (S200/S210)
+Owner merged PR #2 → #3 → #4 (main `30d07d0`, CI green) and accepted S190 for the applicable P1 scope. Phase 2 authorized for S200 and S210. Branch `ai/S200-S210-master-data-accounting`: migrations 0006 (master data) and 0007 (accounting core, `rar_ledger` engine role), APIs, screens and tests. Code revision `0d7f87d`: typecheck 0, unit 18/18, PostgreSQL 111/111, browser 24/24, npm audit 0, RAR scan high 0. ADR-003 and ADR-004 proposed with the PR. Not merged, not deployed, no production database, no paid service. Next: owner reviews the PR; S220 inventory only after merge and authorization.

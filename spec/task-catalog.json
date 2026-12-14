@@ -99,7 +99,8 @@
         "S140"
       ],
       "acceptance": "P1 gate evidence",
-      "status": "REVIEW"
+      "status": "ACCEPTED",
+      "acceptanceNote": "Accepted by owner 2026-12-14 for the applicable Phase 1 scope after PR #2, #3, #4 merged (main 30d07d0, CI green). NOT_RUN items in docs/phase1/S190_FOUNDATION_ACCEPTANCE.md remain open for production acceptance."
     },
     {
       "id": "S200",
@@ -109,7 +110,8 @@
         "S190"
       ],
       "acceptance": "Canonical master, decimal/rounding tests",
-      "status": "PLANNED"
+      "status": "REVIEW",
+      "evidence": "docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md"
     },
     {
       "id": "S210",
@@ -119,7 +121,8 @@
         "S190"
       ],
       "acceptance": "Concurrent/duplicate/closed-period tests and TB",
-      "status": "PLANNED"
+      "status": "REVIEW",
+      "evidence": "docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md"
     },
     {
       "id": "S220",
