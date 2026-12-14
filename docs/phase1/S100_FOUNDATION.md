@@ -1,5 +1,7 @@
 # S100–S130 — application foundation (first increment)
 
+> The "Not yet" column below was the state after the first increment. All of it was delivered in S110–S140 and accepted in [S190](S190_FOUNDATION_ACCEPTANCE.md).
+
 2026-12-14. Branch `ai/S100-app-foundation`, stacked on `ai/S001-S002-foundation-discovery` (PR #2). Synthetic data only; nothing deployed.
 
 ## What exists now
@@ -18,7 +20,8 @@ docker compose up -d            # or any local PostgreSQL 16
 cp .env.example .env
 npm ci
 npm run db:migrate && npm run db:seed
-npm run build && npm start       # http://127.0.0.1:3000  (API + built web app)
+npm run build && npm start       # http://127.0.0.1:3000  (API + built web app + job worker)
+npm run test:db && npm run test:e2e   # PostgreSQL integration and browser regression (throwaway databases)
 # or: npm run dev:api  and  npm run dev:web  (http://localhost:5173)
 ```
 Seed users (dev only, password `ChangeMe-Dev-Only-1`): `owner@demo.example` (2 tenants, 3 companies), `viewer@demo.example` (1 company, read-only), `retail@demo.example`.

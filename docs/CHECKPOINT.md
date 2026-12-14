@@ -3,3 +3,6 @@
 
 ## Update 2026-12-14 (later)
 S001 adoption actually applied with `rar.py adopt --profile node --risk critical --apply` at the v3.0.0 pin (preview matched static evidence: 42 missing, AGENTS.md conflict, merged by hand). S002 validated on real PostgreSQL 16.15: 19/19 PASS. Next task branch ai/S100-app-foundation starts S100–S130 (stacked PR); see docs/phase1/S100_FOUNDATION.md.
+
+## Update 2026-12-14 (S110–S190)
+ADR-001 ACCEPTED by owner: Fastify 5 + TypeScript + plain SQL + PostgreSQL (history kept in the ADR). Stack chain verified: PR #2 (`0fcb869`, base main, mergeable) → PR #3 (`411245a`, CI green) → branch `ai/S110-S190-foundation-completion` (PR #4). S110, S120, S130, S140 delivered; S190 foundation acceptance PASS for the applicable P1 scope: unit 18/18, PostgreSQL 74/74, browser 17/17, npm audit 0, RAR scan high 0. NOT_RUN items listed in `docs/phase1/S190_FOUNDATION_ACCEPTANCE.md`. Nothing merged or deployed. Next: owner reviews and merges #2 → #3 → #4 and approves S190; then S200/S210.
