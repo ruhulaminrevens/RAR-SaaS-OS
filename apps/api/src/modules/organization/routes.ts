@@ -3,7 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Core } from '../../core/core.ts';
 import { catalog, moduleSpec, templates } from '../../lib/permissions.ts';
-import { Problem, domain, invalid, notFound, stale } from '../../lib/problem.ts';
+import { Problem, domain, fromDb, invalid, notFound, stale } from '../../lib/problem.ts';
 import { int, optStr, str } from '../../lib/validate.ts';
 import { closureErrors, enabledDependents, missingDependencies } from './entitlements.ts';
 
@@ -36,12 +36,12 @@ export async function organizationModule(app: FastifyInstance, { core }: { core:
     if ('address' in b) fields.address = optStr(b.address, 'address', { max: 500 });
     const keys = Object.keys(fields);
     if (keys.length === 0) throw invalid('Nothing to change');
-    // Base currency is locked once a ledger exists (S210); for now any change is audited with before/after.
     const before = (await w.c.query(`SELECT ${SETTINGS} FROM companies WHERE id = current_company()`)).rows[0];
     const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
+    // base currency is locked by the database once journals are posted (S210 BASE_CURRENCY_LOCKED)
     const r = (await w.c.query(
       `UPDATE companies SET ${sets}, version = version + 1, updated_at = now(), updated_by = current_app_user()
-        WHERE id = current_company() AND version = $1 RETURNING ${SETTINGS}`, [Number(ifMatch), ...keys.map((k) => fields[k])])).rows[0];
+        WHERE id = current_company() AND version = $1 RETURNING ${SETTINGS}`, [Number(ifMatch), ...keys.map((k) => fields[k])]).catch((e) => { throw fromDb(e) ?? e; })).rows[0];
     if (!r) throw stale();
     const changed = Object.fromEntries(Object.keys(before).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(r[k]) && !['version', 'updatedAt'].includes(k)).map((k) => [k, { from: before[k], to: r[k] }]));
     await core.audit(w.c, req, 'company.settings.update', `company:${r.code}`, { changed });

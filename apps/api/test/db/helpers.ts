@@ -38,6 +38,7 @@ export interface Client {
   get: (url: string) => Promise<Res>;
   post: (url: string, payload?: object, headers?: Record<string, string>) => Promise<Res>;
   patch: (url: string, payload: object, headers?: Record<string, string>) => Promise<Res>;
+  put: (url: string, payload: object, headers?: Record<string, string>) => Promise<Res>;
   del: (url: string) => Promise<Res>;
   raw: (method: 'POST' | 'GET', url: string, body: Buffer | string, headers: Record<string, string>) => Promise<Res>;
   enter: (companyCode: string) => Promise<void>;
@@ -80,6 +81,7 @@ export async function setupDb(): Promise<Env> {
     client.get = async (url) => track(await app.inject({ method: 'GET', url, headers: headers() }));
     client.post = async (url, payload = {}, extra) => track(await app.inject({ method: 'POST', url, payload, headers: headers(extra) }));
     client.patch = async (url, payload, extra) => track(await app.inject({ method: 'PATCH', url, payload, headers: headers(extra) }));
+    client.put = async (url, payload, extra) => track(await app.inject({ method: 'PUT', url, payload, headers: headers(extra) }));
     client.del = async (url) => track(await app.inject({ method: 'DELETE', url, headers: headers() }));
     client.raw = async (method, url, body, extra) => track(await app.inject({ method, url, payload: body, headers: headers(extra) }));
     client.enter = async (code) => {

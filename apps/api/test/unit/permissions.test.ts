@@ -28,9 +28,9 @@ describe('permission matcher', () => {
 });
 
 describe('navigation', () => {
-  it('catalog has 30 modules and 311 leaves', () => {
+  it('catalog has 30 modules and 314 leaves', () => {
     expect(catalog).toHaveLength(30);
-    expect(catalog.reduce((n, m) => n + m.submenus.length, 0)).toBe(311);
+    expect(catalog.reduce((n, m) => n + m.submenus.length, 0)).toBe(314);
   });
   it('only returns leaves the caller can read', () => {
     const nav = navigationFor([allow('command-center.executive-overview.read')]);

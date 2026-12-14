@@ -27,6 +27,7 @@ Root: `/organization`. Separate tenant, legal entity and location; no cross-enti
 | Legal entities | `/organization/legal-entities` | `organization.legal-entities.read` |
 | Branches | `/organization/branches` | `organization.branches.read` |
 | Departments | `/organization/departments` | `organization.departments.read` |
+| Customers and suppliers | `/organization/parties` | `organization.parties.read` |
 | Cost centers | `/organization/cost-centers` | `organization.cost-centers.read` |
 | Business templates | `/organization/business-templates` | `organization.business-templates.read` |
 | Fiscal settings | `/organization/fiscal-settings` | `organization.fiscal-settings.read` |
@@ -187,6 +188,8 @@ Root: `/accounting`. Balanced double-entry and period locks; reversals rather th
 | Profit & loss | `/accounting/profit-and-loss` | `accounting.profit-and-loss.read` |
 | Balance sheet | `/accounting/balance-sheet` | `accounting.balance-sheet.read` |
 | Cash flow statement | `/accounting/cash-flow-statement` | `accounting.cash-flow-statement.read` |
+| Currencies and exchange rates | `/accounting/exchange-rates` | `accounting.exchange-rates.read` |
+| Opening balances | `/accounting/opening-balances` | `accounting.journal-vouchers.read` |
 | Closing | `/accounting/closing` | `accounting.closing.read` |
 | Intercompany & consolidation | `/accounting/intercompany-and-consolidation` | `accounting.intercompany-and-consolidation.read` |
 

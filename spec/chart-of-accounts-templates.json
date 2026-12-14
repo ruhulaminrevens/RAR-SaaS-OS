@@ -1,0 +1,46 @@
+{
+  "specVersion": "1.0",
+  "note": "S210 chart of accounts templates. Applied once per company (only when it has no accounts). Codes are suggestions; companies may add, rename and archive accounts. system_role accounts are used by the posting engine. Synthetic, not tax advice.",
+  "templates": [
+    {
+      "id": "bd-trading",
+      "name": "Bangladesh trading / distribution",
+      "groups": [
+        { "code": "1000", "name": "Assets", "nature": "asset" },
+        { "code": "1100", "name": "Current assets", "nature": "asset", "parent": "1000" },
+        { "code": "1200", "name": "Non-current assets", "nature": "asset", "parent": "1000" },
+        { "code": "2000", "name": "Liabilities", "nature": "liability" },
+        { "code": "2100", "name": "Current liabilities", "nature": "liability", "parent": "2000" },
+        { "code": "3000", "name": "Equity", "nature": "equity" },
+        { "code": "4000", "name": "Income", "nature": "income" },
+        { "code": "5000", "name": "Cost of sales", "nature": "expense" },
+        { "code": "6000", "name": "Operating expenses", "nature": "expense" }
+      ],
+      "accounts": [
+        { "code": "1110", "name": "Cash in hand", "group": "1100" },
+        { "code": "1120", "name": "Bank - operating account", "group": "1100" },
+        { "code": "1130", "name": "Trade receivables", "group": "1100", "control": "receivable" },
+        { "code": "1140", "name": "Inventory", "group": "1100", "control": "inventory", "manual": false },
+        { "code": "1150", "name": "Input VAT recoverable", "group": "1100", "control": "tax" },
+        { "code": "1160", "name": "Advances and prepayments", "group": "1100" },
+        { "code": "1210", "name": "Property, plant and equipment", "group": "1200" },
+        { "code": "2110", "name": "Trade payables", "group": "2100", "control": "payable" },
+        { "code": "2120", "name": "Output VAT payable", "group": "2100", "control": "tax" },
+        { "code": "2130", "name": "Accrued expenses", "group": "2100" },
+        { "code": "2140", "name": "Withholding tax payable", "group": "2100" },
+        { "code": "3100", "name": "Share capital", "group": "3000" },
+        { "code": "3200", "name": "Retained earnings", "group": "3000", "system": "retained_earnings" },
+        { "code": "3300", "name": "Opening balance equity", "group": "3000", "system": "opening_balance_equity" },
+        { "code": "4100", "name": "Sales revenue", "group": "4000" },
+        { "code": "4200", "name": "Other income", "group": "4000" },
+        { "code": "4900", "name": "Exchange differences and rounding", "group": "4000", "system": "fx_rounding" },
+        { "code": "5100", "name": "Cost of goods sold", "group": "5000" },
+        { "code": "6100", "name": "Salaries and wages", "group": "6000", "costCenter": true },
+        { "code": "6200", "name": "Rent", "group": "6000" },
+        { "code": "6300", "name": "Utilities", "group": "6000" },
+        { "code": "6400", "name": "Transport and delivery", "group": "6000" },
+        { "code": "6500", "name": "Marketing", "group": "6000" }
+      ]
+    }
+  ]
+}

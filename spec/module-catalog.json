@@ -79,6 +79,11 @@
           "permission": "organization.departments.read"
         },
         {
+          "label": "Customers and suppliers",
+          "route": "/organization/parties",
+          "permission": "organization.parties.read"
+        },
+        {
           "label": "Cost centers",
           "route": "/organization/cost-centers",
           "permission": "organization.cost-centers.read"
@@ -643,6 +648,16 @@
           "label": "Cash flow statement",
           "route": "/accounting/cash-flow-statement",
           "permission": "accounting.cash-flow-statement.read"
+        },
+        {
+          "label": "Currencies and exchange rates",
+          "route": "/accounting/exchange-rates",
+          "permission": "accounting.exchange-rates.read"
+        },
+        {
+          "label": "Opening balances",
+          "route": "/accounting/opening-balances",
+          "permission": "accounting.journal-vouchers.read"
         },
         {
           "label": "Closing",

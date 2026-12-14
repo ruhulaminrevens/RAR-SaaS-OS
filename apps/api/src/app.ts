@@ -18,9 +18,11 @@ import { jobsModule } from './modules/jobs/routes.ts';
 import { notificationsModule } from './modules/notifications/routes.ts';
 import { organizationModule } from './modules/organization/routes.ts';
 import { searchModule } from './modules/search/routes.ts';
+import { masterdataModule } from './modules/masterdata/routes.ts';
+import { ledgerModule } from './modules/ledger/routes.ts';
 
 /** Business modules: each is an independent Fastify plugin with its own routes and SQL. */
-const MODULES = [authModule, dashboardModule, organizationModule, accessModule, approvalsModule, notificationsModule, searchModule, auditModule, filesModule, jobsModule];
+const MODULES = [authModule, dashboardModule, organizationModule, accessModule, approvalsModule, notificationsModule, searchModule, auditModule, filesModule, jobsModule, masterdataModule, ledgerModule];
 
 export async function buildApp(pool: pg.Pool, config: Config): Promise<FastifyInstance & { core: Core }> {
   const app = Fastify({

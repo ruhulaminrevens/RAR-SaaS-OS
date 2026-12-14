@@ -219,6 +219,16 @@ describe('least-privilege database roles', () => {
       invitation_companies: 'INSERT,SELECT', invitations: 'INSERT,SELECT', jobs: 'INSERT,SELECT', memberships: 'SELECT',
       membership_scopes: 'SELECT', module_entitlements: 'INSERT,SELECT', notifications: 'INSERT,SELECT', outbox_events: 'INSERT,SELECT',
       role_assignments: 'DELETE,INSERT,SELECT', role_permissions: 'SELECT', roles: 'SELECT', tenants: 'SELECT',
+      // S200 master data: no DELETE except barcodes and conversions (archive instead)
+      parties: 'INSERT,SELECT', party_companies: 'INSERT,SELECT', uoms: 'INSERT,SELECT', product_categories: 'INSERT,SELECT',
+      brands: 'INSERT,SELECT', products: 'INSERT,SELECT', product_variants: 'INSERT,SELECT', barcodes: 'DELETE,INSERT,SELECT',
+      uom_conversions: 'DELETE,INSERT,SELECT', tax_codes: 'INSERT,SELECT', tax_rates: 'INSERT,SELECT', product_companies: 'INSERT,SELECT',
+      price_lists: 'INSERT,SELECT', price_list_items: 'INSERT,SELECT', pricing_rules: 'INSERT,SELECT', import_batches: 'INSERT,SELECT',
+      // S210 ledger: DELETE on journals/lines is limited to drafts by journal_guard; voucher_series is engine-only
+      currencies: 'SELECT', exchange_rates: 'INSERT,SELECT', account_groups: 'INSERT,SELECT', accounts: 'INSERT,SELECT',
+      cost_centers: 'INSERT,SELECT', dimension_types: 'INSERT,SELECT', dimension_values: 'INSERT,SELECT', fiscal_years: 'INSERT,SELECT',
+      periods: 'INSERT,SELECT', voucher_series: 'SELECT', journals: 'DELETE,INSERT,SELECT', journal_lines: 'DELETE,INSERT,SELECT',
+      journal_line_dimensions: 'DELETE,INSERT,SELECT',
     });
   });
 
