@@ -1,6 +1,6 @@
 # RAR SaaS OS — Master Blueprint & Engineering Specification
 
-Specification candidate 1.0 | 2026-12-14 | Owner approval via PR required | No application release
+Specification 1.0 | 2026-12-14 | Approved by owner via PR #1 | No application release
 
 ## 1. Purpose and scope
 Universal configurable business WorkSuite for manufacturing, distribution, retail, commerce, services, software, import/export and corporate groups. One platform, isolated organizations, modular business capabilities, optional integrations and governed AI. Industry-specific regulated workflows (healthcare, banking etc.) require separate validated add-ons; do not claim universal regulatory compliance. Initial pilot profiles: synthetic distribution/manufacturing and commerce/retail, then authorized NABIAD/SUNMARK data only after migration approval.
@@ -64,7 +64,7 @@ Offline allowlist: cached scoped catalog, own drafts, stock counts, field sales 
 Starter (retail), Professional (ERP/CRM/HR), Enterprise (manufacturing/group), AI add-on. Plans/entitlements separate from authorization. Platform billing separate from business ledgers. Trial, renew, suspend, export/terminate, grace and read-only data recovery policies require owner approval. Meter usage with signed/idempotent events; no automatic paid plan activation. White label/custom domain via verified domain ownership and TLS.
 
 ## 9. Delivery and governance
-[Backlog](ENGINEERING_BACKLOG.md), [acceptance](ACCEPTANCE.md), [checkpoint](CHECKPOINT.md). Phase gates not dates; each task has dependency and acceptance. Engineering framework is separate from working repository. PR review, reproducible evidence, rollback plan, explicit authorization for migrations, main merge, release and deployment. Documentation candidate becomes authoritative after owner-approved merge; runtime readiness is independent. Subsequent changes require ADR and updated contracts/catalog/tasks/tests. Specification version is not app version.
+[Backlog](ENGINEERING_BACKLOG.md), [acceptance](ACCEPTANCE.md), [checkpoint](CHECKPOINT.md). Phase gates not dates; each task has dependency and acceptance. Engineering framework is separate from working repository. PR review, reproducible evidence, rollback plan, explicit authorization for migrations, main merge, release and deployment. Documentation baseline was approved by owner and merged in PR #1; runtime readiness is independent. Subsequent changes require ADR and updated contracts/catalog/tasks/tests. Specification version is not app version.
 
 ## 10. Open decisions / risks
 ADR-001 engine selection & license; ADR-002 deployment/cost and tenant isolation tiers; ADR-003 inventory valuation & negative stock policy; ADR-004 Bangladesh finance/tax/payroll rules; ADR-005 identity and offline device security; ADR-006 integration master and migration; ADR-007 AI providers/retention/budgets; ADR-008 scale/SLO/load workload; ADR-009 subscription/license policy. Assign owners during S000; no implied approval. Main risks: cross-tenant leaks, incorrect postings, external sync duplication, offline conflict, scope creep, provider limits, unsupported sector compliance. Mitigate with gates and staged pilots.
