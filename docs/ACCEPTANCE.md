@@ -1,0 +1,21 @@
+# Production acceptance — mandatory gates
+All checks currently NOT_RUN. Targets are proposed engineering budgets; S002/S1000 must approve workload, environment and thresholds. Required failure, skip or missing evidence blocks release. Optional capability may be NOT_APPLICABLE with reason/owner approval. No passing by screenshot alone.
+| Gate | Required evidence | Owner / reviewer |
+|---|---|---|
+| G00 Baseline | approved PR, pinned framework, ADR and license decisions, no secret scan hits | product/architect |
+| G01 Build | clean reproducible lockfile build, lint/typecheck/unit suite, migration preview, SBOM and dependency scan | engineering/QA |
+| G02 Isolation | two tenants, multiple entities, roles; API/DB/RLS, files/cache/jobs/search/report/AI direct and indirect access; zero unauthorized reads/writes | security |
+| G03 Accounting | balanced journals, immutable posting, exact synthetic fixture, AR/AP/GL/bank/stock tie, tax/FX/rounding, closing/reversal, concurrency/idempotency | finance + QA |
+| G04 Inventory | reservation races, no negative default, costing and transfer/return, lot/expiry, warehouse scope and WIP/scrap reconciliation | inventory + QA |
+| G05 Workflows | end-to-end P2P/O2C, POS/refund, eCommerce, HR/payroll, project/helpdesk, manufacturing, approvals, import/export | domain owners |
+| G06 Privacy/security | threat model, MFA, least privilege, injection/CSRF/XSS/SSRF, upload malware, webhook signature/replay, zero unresolved critical/high vulnerabilities unless explicit reviewed exception consistent with release policy; no tenant bypass exception | security |
+| G07 AI safety | prompt injection, cross-tenant retrieval, no forbidden write, exact digest/expiry, kill switch, budget, provider error, audit and human review | security/product |
+| G08 Performance | measured cold/warm baseline, representative dataset (proposed 100k SKUs/movements plus 1m ledger lines across tenants), 60 concurrent pilot users then 200 stress, p95 normal reads <=500ms/writes <=1000ms excluding external provider and long jobs, error rate <1% with zero financial corruption; report exceptions; no claimed capacity without tests | performance/ops |
+| G09 UX/accessibility | 360/768/1024/1440 viewports, keyboard/screen reader, contrast WCAG AA, reduced motion, Bangla/English, error/loading/offline, A4 prints; target LCP <=2.5s INP <=200ms CLS <=0.1 at p75 on representative field or labelled lab proxy | UX/QA |
+| G10 Offline & connectors | offline scope/permission expiry/replay, sync conflicts, provider duplicate and timeout, no double posting; separate source ownership, migration and rollback rehearsal | integration/QA |
+| G11 Recovery/ops | isolated restore verified counts/totals/tenant ACL; proposed RPO <=24h/RTO <=4h pilot, stricter finance target by ADR; monitoring, alerts, health, rollback and incident drill | ops |
+| G12 Legal/commercial | Bangladesh-first tax/payroll/receipt rules independently validated; privacy/retention, licenses, provider terms, subscription policy approved | owner/legal/finance |
+| G13 UAT | synthetic then authorized staging pilot NABIAD/SUNMARK; sign-off from finance, warehouse, sales, HR, ops; unresolved blockers listed | owner/domain owners |
+| G14 Release | exact tested commit, approved PR, staging evidence, backup, migration/rollback, explicit production authorization, post-deploy smoke & reconciliation and monitored rollback criteria | owner/release reviewer |
+
+Phase gates: P0 G00; P1 G01/G02 applicable foundation scope; P2 G03/G04 core; P3 G03/G05 finance; P4 G05/G06; P5 G05/G10 relevant; P6 G04/G05; P7 G06/G07; P8 G10/G11; P9 G02/G12; P10 all G00–G14 (G14 post-deploy evidence before final production acceptance). Each acceptance report includes environment, exact revision, date, dataset/seed, command, expected/actual, result, artifact, reviewer, blocker. Suggested CI required jobs: lint/types, unit, integration Postgres, API contracts, isolation, ledger/stock invariants, browser smoke, dependency/secret scans; heavier local/staging evidence where CI quotas apply. Never disable gates for quota. Rollback application to known version, DB forward-fix or tested restore with data-loss decision and reconciliation; no blind migration down. Stop rollout for unauthorized access, imbalance, duplicate posting, material errors or breached agreed thresholds.

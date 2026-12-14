@@ -1,0 +1,1831 @@
+{
+  "specVersion": "1.0-candidate",
+  "status": "planned",
+  "modules": [
+    {
+      "id": "M01",
+      "name": "Command Center",
+      "route": "/command-center",
+      "phase": "P1",
+      "rule": "Scoped KPI drilldown; reconcile to source transactions",
+      "submenus": [
+        {
+          "label": "Executive overview",
+          "route": "/command-center/executive-overview",
+          "permission": "command-center.executive-overview.read"
+        },
+        {
+          "label": "Finance dashboard",
+          "route": "/command-center/finance-dashboard",
+          "permission": "command-center.finance-dashboard.read"
+        },
+        {
+          "label": "Operations dashboard",
+          "route": "/command-center/operations-dashboard",
+          "permission": "command-center.operations-dashboard.read"
+        },
+        {
+          "label": "Sales dashboard",
+          "route": "/command-center/sales-dashboard",
+          "permission": "command-center.sales-dashboard.read"
+        },
+        {
+          "label": "HR dashboard",
+          "route": "/command-center/hr-dashboard",
+          "permission": "command-center.hr-dashboard.read"
+        },
+        {
+          "label": "Personal workspace",
+          "route": "/command-center/personal-workspace",
+          "permission": "command-center.personal-workspace.read"
+        },
+        {
+          "label": "Alerts",
+          "route": "/command-center/alerts",
+          "permission": "command-center.alerts.read"
+        },
+        {
+          "label": "Approvals inbox",
+          "route": "/command-center/approvals-inbox",
+          "permission": "command-center.approvals-inbox.read"
+        }
+      ]
+    },
+    {
+      "id": "M02",
+      "name": "Organization Management",
+      "route": "/organization",
+      "phase": "P1",
+      "rule": "Separate tenant, legal entity and location; no cross-entity posting",
+      "submenus": [
+        {
+          "label": "Tenants (platform only)",
+          "route": "/organization/tenants-platform-only",
+          "permission": "organization.tenants-platform-only.read"
+        },
+        {
+          "label": "Legal entities",
+          "route": "/organization/legal-entities",
+          "permission": "organization.legal-entities.read"
+        },
+        {
+          "label": "Branches",
+          "route": "/organization/branches",
+          "permission": "organization.branches.read"
+        },
+        {
+          "label": "Departments",
+          "route": "/organization/departments",
+          "permission": "organization.departments.read"
+        },
+        {
+          "label": "Cost centers",
+          "route": "/organization/cost-centers",
+          "permission": "organization.cost-centers.read"
+        },
+        {
+          "label": "Business templates",
+          "route": "/organization/business-templates",
+          "permission": "organization.business-templates.read"
+        },
+        {
+          "label": "Fiscal settings",
+          "route": "/organization/fiscal-settings",
+          "permission": "organization.fiscal-settings.read"
+        },
+        {
+          "label": "Localization",
+          "route": "/organization/localization",
+          "permission": "organization.localization.read"
+        },
+        {
+          "label": "Company switcher",
+          "route": "/organization/company-switcher",
+          "permission": "organization.company-switcher.read"
+        }
+      ]
+    },
+    {
+      "id": "M03",
+      "name": "User Management",
+      "route": "/access",
+      "phase": "P1",
+      "rule": "Deny by default; tenant and legal entity memberships checked server-side",
+      "submenus": [
+        {
+          "label": "Users",
+          "route": "/access/users",
+          "permission": "access.users.read"
+        },
+        {
+          "label": "Invitations",
+          "route": "/access/invitations",
+          "permission": "access.invitations.read"
+        },
+        {
+          "label": "Roles",
+          "route": "/access/roles",
+          "permission": "access.roles.read"
+        },
+        {
+          "label": "Permission sets",
+          "route": "/access/permission-sets",
+          "permission": "access.permission-sets.read"
+        },
+        {
+          "label": "Memberships",
+          "route": "/access/memberships",
+          "permission": "access.memberships.read"
+        },
+        {
+          "label": "Access scopes",
+          "route": "/access/access-scopes",
+          "permission": "access.access-scopes.read"
+        },
+        {
+          "label": "Sessions",
+          "route": "/access/sessions",
+          "permission": "access.sessions.read"
+        },
+        {
+          "label": "MFA",
+          "route": "/access/mfa",
+          "permission": "access.mfa.read"
+        },
+        {
+          "label": "Service accounts",
+          "route": "/access/service-accounts",
+          "permission": "access.service-accounts.read"
+        },
+        {
+          "label": "Access review",
+          "route": "/access/access-review",
+          "permission": "access.access-review.read"
+        }
+      ]
+    },
+    {
+      "id": "M04",
+      "name": "AI Agent Hub",
+      "route": "/ai",
+      "phase": "P7",
+      "rule": "Scoped retrieval and typed tool calls; no unrestricted database writes",
+      "submenus": [
+        {
+          "label": "Agent catalog",
+          "route": "/ai/agent-catalog",
+          "permission": "ai.agent-catalog.read"
+        },
+        {
+          "label": "Chat",
+          "route": "/ai/chat",
+          "permission": "ai.chat.read"
+        },
+        {
+          "label": "Knowledge sources",
+          "route": "/ai/knowledge-sources",
+          "permission": "ai.knowledge-sources.read"
+        },
+        {
+          "label": "Tool registry",
+          "route": "/ai/tool-registry",
+          "permission": "ai.tool-registry.read"
+        },
+        {
+          "label": "Runs",
+          "route": "/ai/runs",
+          "permission": "ai.runs.read"
+        },
+        {
+          "label": "Approvals",
+          "route": "/ai/approvals",
+          "permission": "ai.approvals.read"
+        },
+        {
+          "label": "Policies",
+          "route": "/ai/policies",
+          "permission": "ai.policies.read"
+        },
+        {
+          "label": "Evaluation",
+          "route": "/ai/evaluation",
+          "permission": "ai.evaluation.read"
+        },
+        {
+          "label": "Usage & budgets",
+          "route": "/ai/usage-and-budgets",
+          "permission": "ai.usage-and-budgets.read"
+        },
+        {
+          "label": "Kill switch",
+          "route": "/ai/kill-switch",
+          "permission": "ai.kill-switch.read"
+        }
+      ]
+    },
+    {
+      "id": "M05",
+      "name": "CRM",
+      "route": "/crm",
+      "phase": "P4",
+      "rule": "Lead conversion reuses canonical party record",
+      "submenus": [
+        {
+          "label": "Leads",
+          "route": "/crm/leads",
+          "permission": "crm.leads.read"
+        },
+        {
+          "label": "Contacts",
+          "route": "/crm/contacts",
+          "permission": "crm.contacts.read"
+        },
+        {
+          "label": "Accounts",
+          "route": "/crm/accounts",
+          "permission": "crm.accounts.read"
+        },
+        {
+          "label": "Deals",
+          "route": "/crm/deals",
+          "permission": "crm.deals.read"
+        },
+        {
+          "label": "Pipeline",
+          "route": "/crm/pipeline",
+          "permission": "crm.pipeline.read"
+        },
+        {
+          "label": "Activities",
+          "route": "/crm/activities",
+          "permission": "crm.activities.read"
+        },
+        {
+          "label": "Follow-ups",
+          "route": "/crm/follow-ups",
+          "permission": "crm.follow-ups.read"
+        },
+        {
+          "label": "Segments",
+          "route": "/crm/segments",
+          "permission": "crm.segments.read"
+        },
+        {
+          "label": "Consent",
+          "route": "/crm/consent",
+          "permission": "crm.consent.read"
+        },
+        {
+          "label": "Campaign attribution",
+          "route": "/crm/campaign-attribution",
+          "permission": "crm.campaign-attribution.read"
+        }
+      ]
+    },
+    {
+      "id": "M06",
+      "name": "Sales",
+      "route": "/sales",
+      "phase": "P3",
+      "rule": "Reservation and fulfillment separate; enforce credit and return policy",
+      "submenus": [
+        {
+          "label": "Proposals",
+          "route": "/sales/proposals",
+          "permission": "sales.proposals.read"
+        },
+        {
+          "label": "Quotations",
+          "route": "/sales/quotations",
+          "permission": "sales.quotations.read"
+        },
+        {
+          "label": "Price lists",
+          "route": "/sales/price-lists",
+          "permission": "sales.price-lists.read"
+        },
+        {
+          "label": "Sales orders",
+          "route": "/sales/sales-orders",
+          "permission": "sales.sales-orders.read"
+        },
+        {
+          "label": "Delivery orders",
+          "route": "/sales/delivery-orders",
+          "permission": "sales.delivery-orders.read"
+        },
+        {
+          "label": "Returns",
+          "route": "/sales/returns",
+          "permission": "sales.returns.read"
+        },
+        {
+          "label": "Sales territories",
+          "route": "/sales/sales-territories",
+          "permission": "sales.sales-territories.read"
+        },
+        {
+          "label": "Targets",
+          "route": "/sales/targets",
+          "permission": "sales.targets.read"
+        },
+        {
+          "label": "Commission",
+          "route": "/sales/commission",
+          "permission": "sales.commission.read"
+        },
+        {
+          "label": "Collection follow-up",
+          "route": "/sales/collection-follow-up",
+          "permission": "sales.collection-follow-up.read"
+        }
+      ]
+    },
+    {
+      "id": "M07",
+      "name": "Invoicing",
+      "route": "/invoicing",
+      "phase": "P3",
+      "rule": "Only posting engine changes GL; numbered documents and immutable history",
+      "submenus": [
+        {
+          "label": "Sales invoices",
+          "route": "/invoicing/sales-invoices",
+          "permission": "invoicing.sales-invoices.read"
+        },
+        {
+          "label": "Credit notes",
+          "route": "/invoicing/credit-notes",
+          "permission": "invoicing.credit-notes.read"
+        },
+        {
+          "label": "Debit notes",
+          "route": "/invoicing/debit-notes",
+          "permission": "invoicing.debit-notes.read"
+        },
+        {
+          "label": "Recurring invoices",
+          "route": "/invoicing/recurring-invoices",
+          "permission": "invoicing.recurring-invoices.read"
+        },
+        {
+          "label": "Money receipts",
+          "route": "/invoicing/money-receipts",
+          "permission": "invoicing.money-receipts.read"
+        },
+        {
+          "label": "Payment allocations",
+          "route": "/invoicing/payment-allocations",
+          "permission": "invoicing.payment-allocations.read"
+        },
+        {
+          "label": "Outstanding",
+          "route": "/invoicing/outstanding",
+          "permission": "invoicing.outstanding.read"
+        },
+        {
+          "label": "Print templates",
+          "route": "/invoicing/print-templates",
+          "permission": "invoicing.print-templates.read"
+        }
+      ]
+    },
+    {
+      "id": "M08",
+      "name": "Purchase",
+      "route": "/purchase",
+      "phase": "P3",
+      "rule": "PO/GRN/bill quantities reconcile; exceptions require approval",
+      "submenus": [
+        {
+          "label": "Suppliers",
+          "route": "/purchase/suppliers",
+          "permission": "purchase.suppliers.read"
+        },
+        {
+          "label": "Requisitions",
+          "route": "/purchase/requisitions",
+          "permission": "purchase.requisitions.read"
+        },
+        {
+          "label": "RFQs",
+          "route": "/purchase/rfqs",
+          "permission": "purchase.rfqs.read"
+        },
+        {
+          "label": "Comparative statements",
+          "route": "/purchase/comparative-statements",
+          "permission": "purchase.comparative-statements.read"
+        },
+        {
+          "label": "Purchase orders",
+          "route": "/purchase/purchase-orders",
+          "permission": "purchase.purchase-orders.read"
+        },
+        {
+          "label": "Goods receipts",
+          "route": "/purchase/goods-receipts",
+          "permission": "purchase.goods-receipts.read"
+        },
+        {
+          "label": "Supplier bills",
+          "route": "/purchase/supplier-bills",
+          "permission": "purchase.supplier-bills.read"
+        },
+        {
+          "label": "Purchase returns",
+          "route": "/purchase/purchase-returns",
+          "permission": "purchase.purchase-returns.read"
+        },
+        {
+          "label": "Three-way matching",
+          "route": "/purchase/three-way-matching",
+          "permission": "purchase.three-way-matching.read"
+        },
+        {
+          "label": "Approvals",
+          "route": "/purchase/approvals",
+          "permission": "purchase.approvals.read"
+        }
+      ]
+    },
+    {
+      "id": "M09",
+      "name": "Product & Service",
+      "route": "/catalog",
+      "phase": "P2",
+      "rule": "Canonical SKU and UOM conversions; decimal quantities",
+      "submenus": [
+        {
+          "label": "Products",
+          "route": "/catalog/products",
+          "permission": "catalog.products.read"
+        },
+        {
+          "label": "Services",
+          "route": "/catalog/services",
+          "permission": "catalog.services.read"
+        },
+        {
+          "label": "Categories",
+          "route": "/catalog/categories",
+          "permission": "catalog.categories.read"
+        },
+        {
+          "label": "Brands",
+          "route": "/catalog/brands",
+          "permission": "catalog.brands.read"
+        },
+        {
+          "label": "Variants",
+          "route": "/catalog/variants",
+          "permission": "catalog.variants.read"
+        },
+        {
+          "label": "SKU & barcodes",
+          "route": "/catalog/sku-and-barcodes",
+          "permission": "catalog.sku-and-barcodes.read"
+        },
+        {
+          "label": "Units & conversions",
+          "route": "/catalog/units-and-conversions",
+          "permission": "catalog.units-and-conversions.read"
+        },
+        {
+          "label": "Tax categories",
+          "route": "/catalog/tax-categories",
+          "permission": "catalog.tax-categories.read"
+        },
+        {
+          "label": "Price lists",
+          "route": "/catalog/price-lists",
+          "permission": "catalog.price-lists.read"
+        },
+        {
+          "label": "Bundles",
+          "route": "/catalog/bundles",
+          "permission": "catalog.bundles.read"
+        },
+        {
+          "label": "Import",
+          "route": "/catalog/import",
+          "permission": "catalog.import.read"
+        }
+      ]
+    },
+    {
+      "id": "M10",
+      "name": "Inventory",
+      "route": "/inventory",
+      "phase": "P2",
+      "rule": "Append-only movements; concurrency-safe available quantity and valuation",
+      "submenus": [
+        {
+          "label": "Warehouses",
+          "route": "/inventory/warehouses",
+          "permission": "inventory.warehouses.read"
+        },
+        {
+          "label": "Bins",
+          "route": "/inventory/bins",
+          "permission": "inventory.bins.read"
+        },
+        {
+          "label": "Stock ledger",
+          "route": "/inventory/stock-ledger",
+          "permission": "inventory.stock-ledger.read"
+        },
+        {
+          "label": "Availability",
+          "route": "/inventory/availability",
+          "permission": "inventory.availability.read"
+        },
+        {
+          "label": "Reservations",
+          "route": "/inventory/reservations",
+          "permission": "inventory.reservations.read"
+        },
+        {
+          "label": "Transfers",
+          "route": "/inventory/transfers",
+          "permission": "inventory.transfers.read"
+        },
+        {
+          "label": "Stock counts",
+          "route": "/inventory/stock-counts",
+          "permission": "inventory.stock-counts.read"
+        },
+        {
+          "label": "Adjustments",
+          "route": "/inventory/adjustments",
+          "permission": "inventory.adjustments.read"
+        },
+        {
+          "label": "Lots & serials",
+          "route": "/inventory/lots-and-serials",
+          "permission": "inventory.lots-and-serials.read"
+        },
+        {
+          "label": "Expiry",
+          "route": "/inventory/expiry",
+          "permission": "inventory.expiry.read"
+        },
+        {
+          "label": "Valuation",
+          "route": "/inventory/valuation",
+          "permission": "inventory.valuation.read"
+        },
+        {
+          "label": "Reorder",
+          "route": "/inventory/reorder",
+          "permission": "inventory.reorder.read"
+        },
+        {
+          "label": "Stock aging",
+          "route": "/inventory/stock-aging",
+          "permission": "inventory.stock-aging.read"
+        }
+      ]
+    },
+    {
+      "id": "M11",
+      "name": "Accounting",
+      "route": "/accounting",
+      "phase": "P2",
+      "rule": "Balanced double-entry and period locks; reversals rather than deletion",
+      "submenus": [
+        {
+          "label": "Chart of accounts",
+          "route": "/accounting/chart-of-accounts",
+          "permission": "accounting.chart-of-accounts.read"
+        },
+        {
+          "label": "Fiscal periods",
+          "route": "/accounting/fiscal-periods",
+          "permission": "accounting.fiscal-periods.read"
+        },
+        {
+          "label": "Journal vouchers",
+          "route": "/accounting/journal-vouchers",
+          "permission": "accounting.journal-vouchers.read"
+        },
+        {
+          "label": "General ledger",
+          "route": "/accounting/general-ledger",
+          "permission": "accounting.general-ledger.read"
+        },
+        {
+          "label": "Receivables",
+          "route": "/accounting/receivables",
+          "permission": "accounting.receivables.read"
+        },
+        {
+          "label": "Payables",
+          "route": "/accounting/payables",
+          "permission": "accounting.payables.read"
+        },
+        {
+          "label": "Trial balance",
+          "route": "/accounting/trial-balance",
+          "permission": "accounting.trial-balance.read"
+        },
+        {
+          "label": "Profit & loss",
+          "route": "/accounting/profit-and-loss",
+          "permission": "accounting.profit-and-loss.read"
+        },
+        {
+          "label": "Balance sheet",
+          "route": "/accounting/balance-sheet",
+          "permission": "accounting.balance-sheet.read"
+        },
+        {
+          "label": "Cash flow statement",
+          "route": "/accounting/cash-flow-statement",
+          "permission": "accounting.cash-flow-statement.read"
+        },
+        {
+          "label": "Closing",
+          "route": "/accounting/closing",
+          "permission": "accounting.closing.read"
+        },
+        {
+          "label": "Intercompany & consolidation",
+          "route": "/accounting/intercompany-and-consolidation",
+          "permission": "accounting.intercompany-and-consolidation.read"
+        }
+      ]
+    },
+    {
+      "id": "M12",
+      "name": "Cash & Bank",
+      "route": "/treasury",
+      "phase": "P3",
+      "rule": "Receipt/payment allocations; maker-checker, bank statement matching",
+      "submenus": [
+        {
+          "label": "Cash book",
+          "route": "/treasury/cash-book",
+          "permission": "treasury.cash-book.read"
+        },
+        {
+          "label": "Cash checker",
+          "route": "/treasury/cash-checker",
+          "permission": "treasury.cash-checker.read"
+        },
+        {
+          "label": "Bank accounts",
+          "route": "/treasury/bank-accounts",
+          "permission": "treasury.bank-accounts.read"
+        },
+        {
+          "label": "Bank closing",
+          "route": "/treasury/bank-closing",
+          "permission": "treasury.bank-closing.read"
+        },
+        {
+          "label": "Cheque register",
+          "route": "/treasury/cheque-register",
+          "permission": "treasury.cheque-register.read"
+        },
+        {
+          "label": "Cheque posting",
+          "route": "/treasury/cheque-posting",
+          "permission": "treasury.cheque-posting.read"
+        },
+        {
+          "label": "Collections",
+          "route": "/treasury/collections",
+          "permission": "treasury.collections.read"
+        },
+        {
+          "label": "Payments",
+          "route": "/treasury/payments",
+          "permission": "treasury.payments.read"
+        },
+        {
+          "label": "Bank reconciliation",
+          "route": "/treasury/bank-reconciliation",
+          "permission": "treasury.bank-reconciliation.read"
+        },
+        {
+          "label": "Cash transfers",
+          "route": "/treasury/cash-transfers",
+          "permission": "treasury.cash-transfers.read"
+        }
+      ]
+    },
+    {
+      "id": "M13",
+      "name": "Finance Management",
+      "route": "/finance",
+      "phase": "P3",
+      "rule": "Budget versions; forecasts never booked as actuals",
+      "submenus": [
+        {
+          "label": "Budgets",
+          "route": "/finance/budgets",
+          "permission": "finance.budgets.read"
+        },
+        {
+          "label": "Forecasts",
+          "route": "/finance/forecasts",
+          "permission": "finance.forecasts.read"
+        },
+        {
+          "label": "Cost centers",
+          "route": "/finance/cost-centers",
+          "permission": "finance.cost-centers.read"
+        },
+        {
+          "label": "Expense claims",
+          "route": "/finance/expense-claims",
+          "permission": "finance.expense-claims.read"
+        },
+        {
+          "label": "Working capital",
+          "route": "/finance/working-capital",
+          "permission": "finance.working-capital.read"
+        },
+        {
+          "label": "Cash flow forecast",
+          "route": "/finance/cash-flow-forecast",
+          "permission": "finance.cash-flow-forecast.read"
+        },
+        {
+          "label": "Profitability",
+          "route": "/finance/profitability",
+          "permission": "finance.profitability.read"
+        },
+        {
+          "label": "Credit limits",
+          "route": "/finance/credit-limits",
+          "permission": "finance.credit-limits.read"
+        },
+        {
+          "label": "Financial planning",
+          "route": "/finance/financial-planning",
+          "permission": "finance.financial-planning.read"
+        }
+      ]
+    },
+    {
+      "id": "M14",
+      "name": "Tax & VAT",
+      "route": "/tax",
+      "phase": "P3",
+      "rule": "Versioned country packs; local professional verification before filing",
+      "submenus": [
+        {
+          "label": "Jurisdictions",
+          "route": "/tax/jurisdictions",
+          "permission": "tax.jurisdictions.read"
+        },
+        {
+          "label": "Tax rules",
+          "route": "/tax/tax-rules",
+          "permission": "tax.tax-rules.read"
+        },
+        {
+          "label": "Tax codes",
+          "route": "/tax/tax-codes",
+          "permission": "tax.tax-codes.read"
+        },
+        {
+          "label": "Tax calculation",
+          "route": "/tax/tax-calculation",
+          "permission": "tax.tax-calculation.read"
+        },
+        {
+          "label": "Input/output tax",
+          "route": "/tax/input-output-tax",
+          "permission": "tax.input-output-tax.read"
+        },
+        {
+          "label": "Withholding",
+          "route": "/tax/withholding",
+          "permission": "tax.withholding.read"
+        },
+        {
+          "label": "Tax returns",
+          "route": "/tax/tax-returns",
+          "permission": "tax.tax-returns.read"
+        },
+        {
+          "label": "Compliance exports",
+          "route": "/tax/compliance-exports",
+          "permission": "tax.compliance-exports.read"
+        },
+        {
+          "label": "Rule effective dates",
+          "route": "/tax/rule-effective-dates",
+          "permission": "tax.rule-effective-dates.read"
+        }
+      ]
+    },
+    {
+      "id": "M15",
+      "name": "Manufacturing",
+      "route": "/manufacturing",
+      "phase": "P6",
+      "rule": "BOM snapshots; actual material, yield, scrap and WIP reconcile",
+      "submenus": [
+        {
+          "label": "BOM & revisions",
+          "route": "/manufacturing/bom-and-revisions",
+          "permission": "manufacturing.bom-and-revisions.read"
+        },
+        {
+          "label": "Routings",
+          "route": "/manufacturing/routings",
+          "permission": "manufacturing.routings.read"
+        },
+        {
+          "label": "Work centers",
+          "route": "/manufacturing/work-centers",
+          "permission": "manufacturing.work-centers.read"
+        },
+        {
+          "label": "Production planning",
+          "route": "/manufacturing/production-planning",
+          "permission": "manufacturing.production-planning.read"
+        },
+        {
+          "label": "Work orders",
+          "route": "/manufacturing/work-orders",
+          "permission": "manufacturing.work-orders.read"
+        },
+        {
+          "label": "Material issue",
+          "route": "/manufacturing/material-issue",
+          "permission": "manufacturing.material-issue.read"
+        },
+        {
+          "label": "Consumption",
+          "route": "/manufacturing/consumption",
+          "permission": "manufacturing.consumption.read"
+        },
+        {
+          "label": "Scrap & wastage",
+          "route": "/manufacturing/scrap-and-wastage",
+          "permission": "manufacturing.scrap-and-wastage.read"
+        },
+        {
+          "label": "Finished goods",
+          "route": "/manufacturing/finished-goods",
+          "permission": "manufacturing.finished-goods.read"
+        },
+        {
+          "label": "Quality inspection",
+          "route": "/manufacturing/quality-inspection",
+          "permission": "manufacturing.quality-inspection.read"
+        },
+        {
+          "label": "WIP & costing",
+          "route": "/manufacturing/wip-and-costing",
+          "permission": "manufacturing.wip-and-costing.read"
+        },
+        {
+          "label": "Yield reports",
+          "route": "/manufacturing/yield-reports",
+          "permission": "manufacturing.yield-reports.read"
+        }
+      ]
+    },
+    {
+      "id": "M16",
+      "name": "Supply Chain",
+      "route": "/supply-chain",
+      "phase": "P6",
+      "rule": "Landed-cost allocation and custody tracking; no duplicate receipts",
+      "submenus": [
+        {
+          "label": "Demand planning",
+          "route": "/supply-chain/demand-planning",
+          "permission": "supply-chain.demand-planning.read"
+        },
+        {
+          "label": "Distribution routes",
+          "route": "/supply-chain/distribution-routes",
+          "permission": "supply-chain.distribution-routes.read"
+        },
+        {
+          "label": "Dispatch",
+          "route": "/supply-chain/dispatch",
+          "permission": "supply-chain.dispatch.read"
+        },
+        {
+          "label": "Delivery tracking",
+          "route": "/supply-chain/delivery-tracking",
+          "permission": "supply-chain.delivery-tracking.read"
+        },
+        {
+          "label": "Fleet",
+          "route": "/supply-chain/fleet",
+          "permission": "supply-chain.fleet.read"
+        },
+        {
+          "label": "Shipment",
+          "route": "/supply-chain/shipment",
+          "permission": "supply-chain.shipment.read"
+        },
+        {
+          "label": "Import & LC",
+          "route": "/supply-chain/import-and-lc",
+          "permission": "supply-chain.import-and-lc.read"
+        },
+        {
+          "label": "Landed cost",
+          "route": "/supply-chain/landed-cost",
+          "permission": "supply-chain.landed-cost.read"
+        },
+        {
+          "label": "Supplier performance",
+          "route": "/supply-chain/supplier-performance",
+          "permission": "supply-chain.supplier-performance.read"
+        },
+        {
+          "label": "Proof of delivery",
+          "route": "/supply-chain/proof-of-delivery",
+          "permission": "supply-chain.proof-of-delivery.read"
+        }
+      ]
+    },
+    {
+      "id": "M17",
+      "name": "HRM",
+      "route": "/hrm",
+      "phase": "P4",
+      "rule": "Restricted employee data; separate identity and employment record",
+      "submenus": [
+        {
+          "label": "Employees",
+          "route": "/hrm/employees",
+          "permission": "hrm.employees.read"
+        },
+        {
+          "label": "Departments & positions",
+          "route": "/hrm/departments-and-positions",
+          "permission": "hrm.departments-and-positions.read"
+        },
+        {
+          "label": "Recruitment",
+          "route": "/hrm/recruitment",
+          "permission": "hrm.recruitment.read"
+        },
+        {
+          "label": "Onboarding",
+          "route": "/hrm/onboarding",
+          "permission": "hrm.onboarding.read"
+        },
+        {
+          "label": "Attendance",
+          "route": "/hrm/attendance",
+          "permission": "hrm.attendance.read"
+        },
+        {
+          "label": "Shift roster",
+          "route": "/hrm/shift-roster",
+          "permission": "hrm.shift-roster.read"
+        },
+        {
+          "label": "Leave",
+          "route": "/hrm/leave",
+          "permission": "hrm.leave.read"
+        },
+        {
+          "label": "Performance",
+          "route": "/hrm/performance",
+          "permission": "hrm.performance.read"
+        },
+        {
+          "label": "Training",
+          "route": "/hrm/training",
+          "permission": "hrm.training.read"
+        },
+        {
+          "label": "Offboarding",
+          "route": "/hrm/offboarding",
+          "permission": "hrm.offboarding.read"
+        },
+        {
+          "label": "Employee portal",
+          "route": "/hrm/employee-portal",
+          "permission": "hrm.employee-portal.read"
+        }
+      ]
+    },
+    {
+      "id": "M18",
+      "name": "Payroll",
+      "route": "/payroll",
+      "phase": "P4",
+      "rule": "Locked run snapshots, confidential fields; no automatic disbursement",
+      "submenus": [
+        {
+          "label": "Salary structures",
+          "route": "/payroll/salary-structures",
+          "permission": "payroll.salary-structures.read"
+        },
+        {
+          "label": "Pay periods",
+          "route": "/payroll/pay-periods",
+          "permission": "payroll.pay-periods.read"
+        },
+        {
+          "label": "Timesheet inputs",
+          "route": "/payroll/timesheet-inputs",
+          "permission": "payroll.timesheet-inputs.read"
+        },
+        {
+          "label": "Overtime",
+          "route": "/payroll/overtime",
+          "permission": "payroll.overtime.read"
+        },
+        {
+          "label": "Allowances",
+          "route": "/payroll/allowances",
+          "permission": "payroll.allowances.read"
+        },
+        {
+          "label": "Deductions",
+          "route": "/payroll/deductions",
+          "permission": "payroll.deductions.read"
+        },
+        {
+          "label": "Payroll runs",
+          "route": "/payroll/payroll-runs",
+          "permission": "payroll.payroll-runs.read"
+        },
+        {
+          "label": "Approval",
+          "route": "/payroll/approval",
+          "permission": "payroll.approval.read"
+        },
+        {
+          "label": "Payslips",
+          "route": "/payroll/payslips",
+          "permission": "payroll.payslips.read"
+        },
+        {
+          "label": "Disbursement export",
+          "route": "/payroll/disbursement-export",
+          "permission": "payroll.disbursement-export.read"
+        },
+        {
+          "label": "Payroll journal",
+          "route": "/payroll/payroll-journal",
+          "permission": "payroll.payroll-journal.read"
+        }
+      ]
+    },
+    {
+      "id": "M19",
+      "name": "Project Management",
+      "route": "/projects",
+      "phase": "P4",
+      "rule": "Dependency cycles prohibited; approved time/cost integration",
+      "submenus": [
+        {
+          "label": "Projects",
+          "route": "/projects/projects",
+          "permission": "projects.projects.read"
+        },
+        {
+          "label": "Tasks",
+          "route": "/projects/tasks",
+          "permission": "projects.tasks.read"
+        },
+        {
+          "label": "Kanban",
+          "route": "/projects/kanban",
+          "permission": "projects.kanban.read"
+        },
+        {
+          "label": "Gantt",
+          "route": "/projects/gantt",
+          "permission": "projects.gantt.read"
+        },
+        {
+          "label": "Dependencies",
+          "route": "/projects/dependencies",
+          "permission": "projects.dependencies.read"
+        },
+        {
+          "label": "Milestones",
+          "route": "/projects/milestones",
+          "permission": "projects.milestones.read"
+        },
+        {
+          "label": "Timesheets",
+          "route": "/projects/timesheets",
+          "permission": "projects.timesheets.read"
+        },
+        {
+          "label": "Resources",
+          "route": "/projects/resources",
+          "permission": "projects.resources.read"
+        },
+        {
+          "label": "Project costs",
+          "route": "/projects/project-costs",
+          "permission": "projects.project-costs.read"
+        },
+        {
+          "label": "Client portal",
+          "route": "/projects/client-portal",
+          "permission": "projects.client-portal.read"
+        },
+        {
+          "label": "Project reports",
+          "route": "/projects/project-reports",
+          "permission": "projects.project-reports.read"
+        }
+      ]
+    },
+    {
+      "id": "M20",
+      "name": "POS",
+      "route": "/pos",
+      "phase": "P5",
+      "rule": "Atomic sale, stock and accounting; offline provisional receipts with reconciliation",
+      "submenus": [
+        {
+          "label": "Registers",
+          "route": "/pos/registers",
+          "permission": "pos.registers.read"
+        },
+        {
+          "label": "Cashier sessions",
+          "route": "/pos/cashier-sessions",
+          "permission": "pos.cashier-sessions.read"
+        },
+        {
+          "label": "Checkout",
+          "route": "/pos/checkout",
+          "permission": "pos.checkout.read"
+        },
+        {
+          "label": "Barcode scan",
+          "route": "/pos/barcode-scan",
+          "permission": "pos.barcode-scan.read"
+        },
+        {
+          "label": "Discounts",
+          "route": "/pos/discounts",
+          "permission": "pos.discounts.read"
+        },
+        {
+          "label": "Receipts",
+          "route": "/pos/receipts",
+          "permission": "pos.receipts.read"
+        },
+        {
+          "label": "Returns",
+          "route": "/pos/returns",
+          "permission": "pos.returns.read"
+        },
+        {
+          "label": "Cash drawer",
+          "route": "/pos/cash-drawer",
+          "permission": "pos.cash-drawer.read"
+        },
+        {
+          "label": "Shift closing",
+          "route": "/pos/shift-closing",
+          "permission": "pos.shift-closing.read"
+        },
+        {
+          "label": "Offline queue",
+          "route": "/pos/offline-queue",
+          "permission": "pos.offline-queue.read"
+        },
+        {
+          "label": "Device settings",
+          "route": "/pos/device-settings",
+          "permission": "pos.device-settings.read"
+        }
+      ]
+    },
+    {
+      "id": "M21",
+      "name": "eCommerce",
+      "route": "/commerce",
+      "phase": "P5",
+      "rule": "Shared inventory, verified webhooks, tokenized payments, idempotent orders",
+      "submenus": [
+        {
+          "label": "Stores",
+          "route": "/commerce/stores",
+          "permission": "commerce.stores.read"
+        },
+        {
+          "label": "Themes",
+          "route": "/commerce/themes",
+          "permission": "commerce.themes.read"
+        },
+        {
+          "label": "Catalog channels",
+          "route": "/commerce/catalog-channels",
+          "permission": "commerce.catalog-channels.read"
+        },
+        {
+          "label": "Product listings",
+          "route": "/commerce/product-listings",
+          "permission": "commerce.product-listings.read"
+        },
+        {
+          "label": "Cart & checkout",
+          "route": "/commerce/cart-and-checkout",
+          "permission": "commerce.cart-and-checkout.read"
+        },
+        {
+          "label": "Orders",
+          "route": "/commerce/orders",
+          "permission": "commerce.orders.read"
+        },
+        {
+          "label": "Payment events",
+          "route": "/commerce/payment-events",
+          "permission": "commerce.payment-events.read"
+        },
+        {
+          "label": "Fulfillment",
+          "route": "/commerce/fulfillment",
+          "permission": "commerce.fulfillment.read"
+        },
+        {
+          "label": "Shipping",
+          "route": "/commerce/shipping",
+          "permission": "commerce.shipping.read"
+        },
+        {
+          "label": "Returns",
+          "route": "/commerce/returns",
+          "permission": "commerce.returns.read"
+        },
+        {
+          "label": "Refunds",
+          "route": "/commerce/refunds",
+          "permission": "commerce.refunds.read"
+        },
+        {
+          "label": "Customer portal",
+          "route": "/commerce/customer-portal",
+          "permission": "commerce.customer-portal.read"
+        },
+        {
+          "label": "Coupons",
+          "route": "/commerce/coupons",
+          "permission": "commerce.coupons.read"
+        },
+        {
+          "label": "Seller portal",
+          "route": "/commerce/seller-portal",
+          "permission": "commerce.seller-portal.read"
+        },
+        {
+          "label": "Channel integrations",
+          "route": "/commerce/channel-integrations",
+          "permission": "commerce.channel-integrations.read"
+        }
+      ]
+    },
+    {
+      "id": "M22",
+      "name": "Social Panel",
+      "route": "/social",
+      "phase": "P7",
+      "rule": "Official permitted APIs only; separate publish approval; no fake engagement",
+      "submenus": [
+        {
+          "label": "Connected accounts",
+          "route": "/social/connected-accounts",
+          "permission": "social.connected-accounts.read"
+        },
+        {
+          "label": "Content calendar",
+          "route": "/social/content-calendar",
+          "permission": "social.content-calendar.read"
+        },
+        {
+          "label": "Drafts",
+          "route": "/social/drafts",
+          "permission": "social.drafts.read"
+        },
+        {
+          "label": "Media assets",
+          "route": "/social/media-assets",
+          "permission": "social.media-assets.read"
+        },
+        {
+          "label": "Approval",
+          "route": "/social/approval",
+          "permission": "social.approval.read"
+        },
+        {
+          "label": "Publishing queue",
+          "route": "/social/publishing-queue",
+          "permission": "social.publishing-queue.read"
+        },
+        {
+          "label": "Campaigns",
+          "route": "/social/campaigns",
+          "permission": "social.campaigns.read"
+        },
+        {
+          "label": "Performance",
+          "route": "/social/performance",
+          "permission": "social.performance.read"
+        },
+        {
+          "label": "Moderation",
+          "route": "/social/moderation",
+          "permission": "social.moderation.read"
+        },
+        {
+          "label": "Consent & channel settings",
+          "route": "/social/consent-and-channel-settings",
+          "permission": "social.consent-and-channel-settings.read"
+        }
+      ]
+    },
+    {
+      "id": "M23",
+      "name": "Unified Inbox",
+      "route": "/inbox",
+      "phase": "P7",
+      "rule": "OAuth scopes, tenant mailbox isolation, human approval for sensitive sends",
+      "submenus": [
+        {
+          "label": "Channels",
+          "route": "/inbox/channels",
+          "permission": "inbox.channels.read"
+        },
+        {
+          "label": "Conversations",
+          "route": "/inbox/conversations",
+          "permission": "inbox.conversations.read"
+        },
+        {
+          "label": "Assignment",
+          "route": "/inbox/assignment",
+          "permission": "inbox.assignment.read"
+        },
+        {
+          "label": "Templates",
+          "route": "/inbox/templates",
+          "permission": "inbox.templates.read"
+        },
+        {
+          "label": "Contacts",
+          "route": "/inbox/contacts",
+          "permission": "inbox.contacts.read"
+        },
+        {
+          "label": "Email",
+          "route": "/inbox/email",
+          "permission": "inbox.email.read"
+        },
+        {
+          "label": "Supported messaging",
+          "route": "/inbox/supported-messaging",
+          "permission": "inbox.supported-messaging.read"
+        },
+        {
+          "label": "AI drafts",
+          "route": "/inbox/ai-drafts",
+          "permission": "inbox.ai-drafts.read"
+        },
+        {
+          "label": "Response queue",
+          "route": "/inbox/response-queue",
+          "permission": "inbox.response-queue.read"
+        },
+        {
+          "label": "SLA",
+          "route": "/inbox/sla",
+          "permission": "inbox.sla.read"
+        },
+        {
+          "label": "Consent & retention",
+          "route": "/inbox/consent-and-retention",
+          "permission": "inbox.consent-and-retention.read"
+        }
+      ]
+    },
+    {
+      "id": "M24",
+      "name": "Helpdesk",
+      "route": "/helpdesk",
+      "phase": "P4",
+      "rule": "Ticket visibility by queue/customer; timed escalation and auditable replies",
+      "submenus": [
+        {
+          "label": "Tickets",
+          "route": "/helpdesk/tickets",
+          "permission": "helpdesk.tickets.read"
+        },
+        {
+          "label": "Queues",
+          "route": "/helpdesk/queues",
+          "permission": "helpdesk.queues.read"
+        },
+        {
+          "label": "Categories",
+          "route": "/helpdesk/categories",
+          "permission": "helpdesk.categories.read"
+        },
+        {
+          "label": "Priorities",
+          "route": "/helpdesk/priorities",
+          "permission": "helpdesk.priorities.read"
+        },
+        {
+          "label": "SLA rules",
+          "route": "/helpdesk/sla-rules",
+          "permission": "helpdesk.sla-rules.read"
+        },
+        {
+          "label": "Escalation",
+          "route": "/helpdesk/escalation",
+          "permission": "helpdesk.escalation.read"
+        },
+        {
+          "label": "Knowledge base",
+          "route": "/helpdesk/knowledge-base",
+          "permission": "helpdesk.knowledge-base.read"
+        },
+        {
+          "label": "Customer portal",
+          "route": "/helpdesk/customer-portal",
+          "permission": "helpdesk.customer-portal.read"
+        },
+        {
+          "label": "Feedback",
+          "route": "/helpdesk/feedback",
+          "permission": "helpdesk.feedback.read"
+        },
+        {
+          "label": "Support reports",
+          "route": "/helpdesk/support-reports",
+          "permission": "helpdesk.support-reports.read"
+        }
+      ]
+    },
+    {
+      "id": "M25",
+      "name": "Asset Management",
+      "route": "/assets",
+      "phase": "P4",
+      "rule": "Depreciation schedule, approved journal and asset reconciliation",
+      "submenus": [
+        {
+          "label": "Asset register",
+          "route": "/assets/asset-register",
+          "permission": "assets.asset-register.read"
+        },
+        {
+          "label": "Asset categories",
+          "route": "/assets/asset-categories",
+          "permission": "assets.asset-categories.read"
+        },
+        {
+          "label": "Acquisition",
+          "route": "/assets/acquisition",
+          "permission": "assets.acquisition.read"
+        },
+        {
+          "label": "Custody",
+          "route": "/assets/custody",
+          "permission": "assets.custody.read"
+        },
+        {
+          "label": "Depreciation",
+          "route": "/assets/depreciation",
+          "permission": "assets.depreciation.read"
+        },
+        {
+          "label": "Maintenance",
+          "route": "/assets/maintenance",
+          "permission": "assets.maintenance.read"
+        },
+        {
+          "label": "Transfers",
+          "route": "/assets/transfers",
+          "permission": "assets.transfers.read"
+        },
+        {
+          "label": "Disposal",
+          "route": "/assets/disposal",
+          "permission": "assets.disposal.read"
+        },
+        {
+          "label": "Asset reports",
+          "route": "/assets/asset-reports",
+          "permission": "assets.asset-reports.read"
+        }
+      ]
+    },
+    {
+      "id": "M26",
+      "name": "Document Management",
+      "route": "/documents",
+      "phase": "P4",
+      "rule": "Signed scoped access, malware checks, legal hold and deletion policy",
+      "submenus": [
+        {
+          "label": "Media library",
+          "route": "/documents/media-library",
+          "permission": "documents.media-library.read"
+        },
+        {
+          "label": "Folders",
+          "route": "/documents/folders",
+          "permission": "documents.folders.read"
+        },
+        {
+          "label": "Documents",
+          "route": "/documents/documents",
+          "permission": "documents.documents.read"
+        },
+        {
+          "label": "Versions",
+          "route": "/documents/versions",
+          "permission": "documents.versions.read"
+        },
+        {
+          "label": "Contracts",
+          "route": "/documents/contracts",
+          "permission": "documents.contracts.read"
+        },
+        {
+          "label": "Tags",
+          "route": "/documents/tags",
+          "permission": "documents.tags.read"
+        },
+        {
+          "label": "Sharing",
+          "route": "/documents/sharing",
+          "permission": "documents.sharing.read"
+        },
+        {
+          "label": "Retention",
+          "route": "/documents/retention",
+          "permission": "documents.retention.read"
+        },
+        {
+          "label": "Upload quarantine",
+          "route": "/documents/upload-quarantine",
+          "permission": "documents.upload-quarantine.read"
+        },
+        {
+          "label": "Document audit",
+          "route": "/documents/document-audit",
+          "permission": "documents.document-audit.read"
+        }
+      ]
+    },
+    {
+      "id": "M27",
+      "name": "Workflow Automation",
+      "route": "/automation",
+      "phase": "P7",
+      "rule": "Versioned definitions, bounded retries, signed events and kill switch",
+      "submenus": [
+        {
+          "label": "Workflow builder",
+          "route": "/automation/workflow-builder",
+          "permission": "automation.workflow-builder.read"
+        },
+        {
+          "label": "Triggers",
+          "route": "/automation/triggers",
+          "permission": "automation.triggers.read"
+        },
+        {
+          "label": "Conditions",
+          "route": "/automation/conditions",
+          "permission": "automation.conditions.read"
+        },
+        {
+          "label": "Actions",
+          "route": "/automation/actions",
+          "permission": "automation.actions.read"
+        },
+        {
+          "label": "Approval rules",
+          "route": "/automation/approval-rules",
+          "permission": "automation.approval-rules.read"
+        },
+        {
+          "label": "Schedules",
+          "route": "/automation/schedules",
+          "permission": "automation.schedules.read"
+        },
+        {
+          "label": "Execution logs",
+          "route": "/automation/execution-logs",
+          "permission": "automation.execution-logs.read"
+        },
+        {
+          "label": "Retries & DLQ",
+          "route": "/automation/retries-and-dlq",
+          "permission": "automation.retries-and-dlq.read"
+        },
+        {
+          "label": "Secrets references",
+          "route": "/automation/secrets-references",
+          "permission": "automation.secrets-references.read"
+        },
+        {
+          "label": "Integration registry",
+          "route": "/automation/integration-registry",
+          "permission": "automation.integration-registry.read"
+        }
+      ]
+    },
+    {
+      "id": "M28",
+      "name": "Reports & BI",
+      "route": "/reports",
+      "phase": "P3",
+      "rule": "Read models trace to ledger; exports obey row/field access",
+      "submenus": [
+        {
+          "label": "Report catalog",
+          "route": "/reports/report-catalog",
+          "permission": "reports.report-catalog.read"
+        },
+        {
+          "label": "MIS",
+          "route": "/reports/mis",
+          "permission": "reports.mis.read"
+        },
+        {
+          "label": "Report builder",
+          "route": "/reports/report-builder",
+          "permission": "reports.report-builder.read"
+        },
+        {
+          "label": "Saved filters",
+          "route": "/reports/saved-filters",
+          "permission": "reports.saved-filters.read"
+        },
+        {
+          "label": "KPI dictionary",
+          "route": "/reports/kpi-dictionary",
+          "permission": "reports.kpi-dictionary.read"
+        },
+        {
+          "label": "Scheduled reports",
+          "route": "/reports/scheduled-reports",
+          "permission": "reports.scheduled-reports.read"
+        },
+        {
+          "label": "Exports",
+          "route": "/reports/exports",
+          "permission": "reports.exports.read"
+        },
+        {
+          "label": "Data lineage",
+          "route": "/reports/data-lineage",
+          "permission": "reports.data-lineage.read"
+        },
+        {
+          "label": "Reconciliation",
+          "route": "/reports/reconciliation",
+          "permission": "reports.reconciliation.read"
+        },
+        {
+          "label": "Consolidated reports",
+          "route": "/reports/consolidated-reports",
+          "permission": "reports.consolidated-reports.read"
+        }
+      ]
+    },
+    {
+      "id": "M29",
+      "name": "Add-ons Manager",
+      "route": "/addons",
+      "phase": "P9",
+      "rule": "Signed/reviewed add-ons; disable does not erase history",
+      "submenus": [
+        {
+          "label": "Module catalog",
+          "route": "/addons/module-catalog",
+          "permission": "addons.module-catalog.read"
+        },
+        {
+          "label": "Installed modules",
+          "route": "/addons/installed-modules",
+          "permission": "addons.installed-modules.read"
+        },
+        {
+          "label": "Dependencies",
+          "route": "/addons/dependencies",
+          "permission": "addons.dependencies.read"
+        },
+        {
+          "label": "Entitlements",
+          "route": "/addons/entitlements",
+          "permission": "addons.entitlements.read"
+        },
+        {
+          "label": "Feature flags",
+          "route": "/addons/feature-flags",
+          "permission": "addons.feature-flags.read"
+        },
+        {
+          "label": "Connectors",
+          "route": "/addons/connectors",
+          "permission": "addons.connectors.read"
+        },
+        {
+          "label": "Upgrade previews",
+          "route": "/addons/upgrade-previews",
+          "permission": "addons.upgrade-previews.read"
+        },
+        {
+          "label": "Health",
+          "route": "/addons/health",
+          "permission": "addons.health.read"
+        },
+        {
+          "label": "License registry",
+          "route": "/addons/license-registry",
+          "permission": "addons.license-registry.read"
+        }
+      ]
+    },
+    {
+      "id": "M30",
+      "name": "SaaS Administration",
+      "route": "/platform",
+      "phase": "P9",
+      "rule": "Separate platform billing from tenant books; audited support, no default data access",
+      "submenus": [
+        {
+          "label": "Platform dashboard",
+          "route": "/platform/platform-dashboard",
+          "permission": "platform.platform-dashboard.read"
+        },
+        {
+          "label": "Tenant lifecycle",
+          "route": "/platform/tenant-lifecycle",
+          "permission": "platform.tenant-lifecycle.read"
+        },
+        {
+          "label": "Plans",
+          "route": "/platform/plans",
+          "permission": "platform.plans.read"
+        },
+        {
+          "label": "Subscriptions",
+          "route": "/platform/subscriptions",
+          "permission": "platform.subscriptions.read"
+        },
+        {
+          "label": "Usage metering",
+          "route": "/platform/usage-metering",
+          "permission": "platform.usage-metering.read"
+        },
+        {
+          "label": "SaaS billing",
+          "route": "/platform/saas-billing",
+          "permission": "platform.saas-billing.read"
+        },
+        {
+          "label": "Support access",
+          "route": "/platform/support-access",
+          "permission": "platform.support-access.read"
+        },
+        {
+          "label": "System health",
+          "route": "/platform/system-health",
+          "permission": "platform.system-health.read"
+        },
+        {
+          "label": "Security & audit",
+          "route": "/platform/security-and-audit",
+          "permission": "platform.security-and-audit.read"
+        },
+        {
+          "label": "Backup & recovery",
+          "route": "/platform/backup-and-recovery",
+          "permission": "platform.backup-and-recovery.read"
+        },
+        {
+          "label": "Settings",
+          "route": "/platform/settings",
+          "permission": "platform.settings.read"
+        },
+        {
+          "label": "Custom domains",
+          "route": "/platform/custom-domains",
+          "permission": "platform.custom-domains.read"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,519 @@
+{
+  "specVersion": "1.0-candidate",
+  "tasks": [
+    {
+      "id": "S000",
+      "phase": "P0",
+      "title": "Approve scope, ADR owners, pilot and risk register",
+      "dependsOn": [],
+      "acceptance": "Owner-approved spec; unknowns assigned",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S001",
+      "phase": "P0",
+      "title": "Verify/pin RAR AI Project OS; preview adoption",
+      "dependsOn": [
+        "S000"
+      ],
+      "acceptance": "Exact commit, profile/risk, reviewed diff and validation",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S002",
+      "phase": "P0",
+      "title": "Engine/stack/license spike and ADRs 001–002",
+      "dependsOn": [
+        "S000"
+      ],
+      "acceptance": "Reproducible prototype, license inventory, deployment costs approved",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S003",
+      "phase": "P0",
+      "title": "Existing system API/data ownership discovery",
+      "dependsOn": [
+        "S000"
+      ],
+      "acceptance": "Adapter inventory, source-of-truth matrix and gaps",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S100",
+      "phase": "P1",
+      "title": "Monorepo scaffold, local dev, CI and synthetic seeds",
+      "dependsOn": [
+        "S001",
+        "S002"
+      ],
+      "acceptance": "Clean checkout builds; CI smoke evidence",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S110",
+      "phase": "P1",
+      "title": "Tenant/company/branch schemas and isolation",
+      "dependsOn": [
+        "S100"
+      ],
+      "acceptance": "Two tenant isolation tests incl FKs/jobs/storage",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S120",
+      "phase": "P1",
+      "title": "Identity, memberships, RBAC, MFA, scopes",
+      "dependsOn": [
+        "S110"
+      ],
+      "acceptance": "Deny-by-default endpoint tests, maker-checker",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S130",
+      "phase": "P1",
+      "title": "App shell, module registry, settings and business templates",
+      "dependsOn": [
+        "S120"
+      ],
+      "acceptance": "Navigation and scoped switch; module dependency tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S140",
+      "phase": "P1",
+      "title": "Audit, approval engine, outbox, job runner",
+      "dependsOn": [
+        "S120"
+      ],
+      "acceptance": "Immutable audit, replay, independent approval tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S190",
+      "phase": "P1",
+      "title": "Foundation acceptance",
+      "dependsOn": [
+        "S130",
+        "S140"
+      ],
+      "acceptance": "P1 gate evidence",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S200",
+      "phase": "P2",
+      "title": "Party/catalog/SKU/UOM/pricing/tax foundations",
+      "dependsOn": [
+        "S190"
+      ],
+      "acceptance": "Canonical master, decimal/rounding tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S210",
+      "phase": "P2",
+      "title": "Chart, periods, balanced ledger, reversal engine",
+      "dependsOn": [
+        "S190"
+      ],
+      "acceptance": "Concurrent/duplicate/closed-period tests and TB",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S220",
+      "phase": "P2",
+      "title": "Stock movement, cost layers, reservations and transfers",
+      "dependsOn": [
+        "S200",
+        "S210"
+      ],
+      "acceptance": "Valuation/negative stock/concurrency tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S230",
+      "phase": "P2",
+      "title": "Finance and stock posting fixtures",
+      "dependsOn": [
+        "S220"
+      ],
+      "acceptance": "Fixture reconciles exact amounts and replay",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S290",
+      "phase": "P2",
+      "title": "Core engine acceptance",
+      "dependsOn": [
+        "S230"
+      ],
+      "acceptance": "Finance owner review, P2 gate",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S300",
+      "phase": "P3",
+      "title": "Purchase PO/GRN/bill/returns",
+      "dependsOn": [
+        "S290"
+      ],
+      "acceptance": "3-way match and partial receipt tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S310",
+      "phase": "P3",
+      "title": "Sales quotation/order/fulfillment/returns",
+      "dependsOn": [
+        "S290"
+      ],
+      "acceptance": "Credit, reservation and partial shipment tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S320",
+      "phase": "P3",
+      "title": "Invoicing, allocations, cash/bank/cheques",
+      "dependsOn": [
+        "S300",
+        "S310"
+      ],
+      "acceptance": "AR/AP, cash, cheque and bank recon tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S330",
+      "phase": "P3",
+      "title": "Budget, expenses, tax packs and fiscal reports",
+      "dependsOn": [
+        "S320"
+      ],
+      "acceptance": "Effective tax rules and local review",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S340",
+      "phase": "P3",
+      "title": "MIS/KPI dictionary, financial reporting and imports",
+      "dependsOn": [
+        "S330"
+      ],
+      "acceptance": "Source lineage, exact reconciliation and import rollback",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S390",
+      "phase": "P3",
+      "title": "ERP finance pilot acceptance",
+      "dependsOn": [
+        "S340"
+      ],
+      "acceptance": "Full P2P/O2C UAT and audit evidence",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S400",
+      "phase": "P4",
+      "title": "CRM pipeline and canonical party integration",
+      "dependsOn": [
+        "S190",
+        "S200"
+      ],
+      "acceptance": "Conversion/dedup and scope tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S410",
+      "phase": "P4",
+      "title": "HR employee, attendance, leave and recruitment",
+      "dependsOn": [
+        "S190"
+      ],
+      "acceptance": "PII protection and leave/shift tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S420",
+      "phase": "P4",
+      "title": "Payroll calculation, review and ledger",
+      "dependsOn": [
+        "S410",
+        "S210"
+      ],
+      "acceptance": "Approved salary fixtures and GL reconciliation",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S430",
+      "phase": "P4",
+      "title": "Projects/tasks/timesheets/helpdesk",
+      "dependsOn": [
+        "S190",
+        "S210"
+      ],
+      "acceptance": "Dependency/SLA and cost tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S440",
+      "phase": "P4",
+      "title": "Document and fixed asset management",
+      "dependsOn": [
+        "S190",
+        "S210"
+      ],
+      "acceptance": "File isolation, scan, depreciation/disposal tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S490",
+      "phase": "P4",
+      "title": "WorkSuite acceptance",
+      "dependsOn": [
+        "S400",
+        "S420",
+        "S430",
+        "S440"
+      ],
+      "acceptance": "Role journeys and PII tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S500",
+      "phase": "P5",
+      "title": "POS register/checkout/shift/returns",
+      "dependsOn": [
+        "S390"
+      ],
+      "acceptance": "Atomic checkout/retry/shift tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S510",
+      "phase": "P5",
+      "title": "Commerce catalog/storefront/cart/order/refund",
+      "dependsOn": [
+        "S390"
+      ],
+      "acceptance": "Order stock and payment lifecycle tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S520",
+      "phase": "P5",
+      "title": "Sandbox payment, courier, seller/customer portals",
+      "dependsOn": [
+        "S510"
+      ],
+      "acceptance": "Signed webhook/replay, ownership/consent tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S590",
+      "phase": "P5",
+      "title": "Commerce acceptance",
+      "dependsOn": [
+        "S500",
+        "S520"
+      ],
+      "acceptance": "Retail and commerce UAT",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S600",
+      "phase": "P6",
+      "title": "BOM/revisions/routing/work order/QA/WIP",
+      "dependsOn": [
+        "S390"
+      ],
+      "acceptance": "Actual consumption/output/scrap cost reconciliation",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S610",
+      "phase": "P6",
+      "title": "Distribution, dispatch, shipment, LC/landed cost",
+      "dependsOn": [
+        "S390"
+      ],
+      "acceptance": "Custody and landed-cost fixture",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S690",
+      "phase": "P6",
+      "title": "Manufacturing/distribution acceptance",
+      "dependsOn": [
+        "S600",
+        "S610"
+      ],
+      "acceptance": "Factory + distribution UAT",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S700",
+      "phase": "P7",
+      "title": "Workflow versioning, retries, approvals and n8n adapter",
+      "dependsOn": [
+        "S140",
+        "S390"
+      ],
+      "acceptance": "Replay/DLQ/kill switch tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S710",
+      "phase": "P7",
+      "title": "RAR AI gateway, policy/tool registry/evaluation",
+      "dependsOn": [
+        "S700"
+      ],
+      "acceptance": "Injection, isolation and approval digest tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S720",
+      "phase": "P7",
+      "title": "Unified inbox, RAR Inbox AI adapter and social panel",
+      "dependsOn": [
+        "S700"
+      ],
+      "acceptance": "Channel sandbox, consent/send approval/dedup",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S790",
+      "phase": "P7",
+      "title": "AI/automation acceptance",
+      "dependsOn": [
+        "S710",
+        "S720"
+      ],
+      "acceptance": "No forbidden action; cost limits and audit",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S800",
+      "phase": "P8",
+      "title": "Offline queue, device identity and conflict resolution",
+      "dependsOn": [
+        "S500",
+        "S120"
+      ],
+      "acceptance": "Retry, stale scope, loss and conflict simulation",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S810",
+      "phase": "P8",
+      "title": "NABIAD/Tally and SUNMARK adapters; dual-run sandbox",
+      "dependsOn": [
+        "S003",
+        "S390",
+        "S590",
+        "S690"
+      ],
+      "acceptance": "Data mappings, source reconciliations, no live writes",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S820",
+      "phase": "P8",
+      "title": "Desktop/mobile/PWA and on-prem/hybrid packaging",
+      "dependsOn": [
+        "S800"
+      ],
+      "acceptance": "Native device and restore/sync acceptance",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S890",
+      "phase": "P8",
+      "title": "Hybrid/integration acceptance",
+      "dependsOn": [
+        "S810",
+        "S820"
+      ],
+      "acceptance": "Signed cutover plan, no unapproved production connection",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S900",
+      "phase": "P9",
+      "title": "Module entitlement, dependency and add-on registry",
+      "dependsOn": [
+        "S130",
+        "S390"
+      ],
+      "acceptance": "Entitlement and upgrade/disable tests",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S910",
+      "phase": "P9",
+      "title": "Platform tenant lifecycle, plans, metering, billing",
+      "dependsOn": [
+        "S900"
+      ],
+      "acceptance": "Separate platform ledger, suspend/export policy",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S990",
+      "phase": "P9",
+      "title": "Commercial SaaS acceptance",
+      "dependsOn": [
+        "S910"
+      ],
+      "acceptance": "Billing/access/retention tests; no paid activation",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S1000",
+      "phase": "P10",
+      "title": "Full security, performance, accessibility and regression",
+      "dependsOn": [
+        "S490",
+        "S590",
+        "S690",
+        "S790",
+        "S890",
+        "S990"
+      ],
+      "acceptance": "Acceptance matrix and reproducible evidence",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S1010",
+      "phase": "P10",
+      "title": "Disaster recovery, migration rehearsal, ops runbooks",
+      "dependsOn": [
+        "S1000"
+      ],
+      "acceptance": "Measured backup restore, rollback and drill",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S1020",
+      "phase": "P10",
+      "title": "NABIAD/SUNMARK isolated UAT and owner approvals",
+      "dependsOn": [
+        "S1010"
+      ],
+      "acceptance": "Signed UAT and reconciled sandbox",
+      "status": "PLANNED"
+    },
+    {
+      "id": "S1030",
+      "phase": "P10",
+      "title": "Release readiness review and authorized deployment",
+      "dependsOn": [
+        "S1020"
+      ],
+      "acceptance": "All mandatory gates PASS; explicit release authority",
+      "status": "PLANNED"
+    }
+  ]
+}
