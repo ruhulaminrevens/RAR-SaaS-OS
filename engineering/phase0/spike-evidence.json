@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-14",
+  "task": "S002",
+  "environment": "JavaScript tool isolate; runSpike function executed in authoring session",
+  "command": "node engineering/phase0/accounting-spike.mjs (exit 0, re-run 2026-12-14 on Node v22.23.5)",
+  "results": [
+    {
+      "name": "Opening and purchase receipts/bill",
+      "status": "PASS"
+    },
+    {
+      "name": "Ship, invoice, collect, pay and reconcile",
+      "status": "PASS"
+    },
+    {
+      "name": "Retry exact command has no side effects",
+      "status": "PASS"
+    },
+    {
+      "name": "Same source changed payload rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Unbalanced journal rejected atomically",
+      "status": "PASS"
+    },
+    {
+      "name": "Negative stock rejected without ledger mutation",
+      "status": "PASS"
+    },
+    {
+      "name": "Cross-tenant posting denied",
+      "status": "PASS"
+    },
+    {
+      "name": "Same source allowed in distinct scope",
+      "status": "PASS"
+    },
+    {
+      "name": "Return and credit reconcile",
+      "status": "PASS"
+    },
+    {
+      "name": "Closed period denies new posting",
+      "status": "PASS"
+    }
+  ],
+  "notRun": [
+    "real auth",
+    "full stack build",
+    "ERP adapter comparison",
+    "production tests"
+  ],
+  "supersededBy": "engineering/phase0/pg/pg-evidence.json (real PostgreSQL 16)"
+}

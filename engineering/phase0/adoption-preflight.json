@@ -1,0 +1,62 @@
+{
+  "kind": "static tree comparison; not CLI execution",
+  "framework": {
+    "release": "v3.0.0",
+    "commit": "459ac1809e8e5d45ff563814381e5151d32b6a74"
+  },
+  "base": "c0deb3a2eb860e81c4ce8e6b3c16126d3326b324",
+  "profile": "generic",
+  "risk": "critical",
+  "missing": [
+    ".agents/skills/ai-search-expert/SKILL.md",
+    ".agents/skills/architect/SKILL.md",
+    ".agents/skills/content-strategist/SKILL.md",
+    ".agents/skills/conversion-expert/SKILL.md",
+    ".agents/skills/copywriter/SKILL.md",
+    ".agents/skills/project-manager/SKILL.md",
+    ".agents/skills/qa-engineer/SKILL.md",
+    ".agents/skills/security-engineer/SKILL.md",
+    ".agents/skills/seo-expert/SKILL.md",
+    ".agents/skills/speed-engineer/SKILL.md",
+    ".agents/skills/tech-lead/SKILL.md",
+    ".agents/skills/ui-designer/SKILL.md",
+    ".agents/skills/ux-designer/SKILL.md",
+    ".claude/skills/ai-search-expert/SKILL.md",
+    ".claude/skills/architect/SKILL.md",
+    ".claude/skills/content-strategist/SKILL.md",
+    ".claude/skills/conversion-expert/SKILL.md",
+    ".claude/skills/copywriter/SKILL.md",
+    ".claude/skills/project-manager/SKILL.md",
+    ".claude/skills/qa-engineer/SKILL.md",
+    ".claude/skills/security-engineer/SKILL.md",
+    ".claude/skills/seo-expert/SKILL.md",
+    ".claude/skills/speed-engineer/SKILL.md",
+    ".claude/skills/tech-lead/SKILL.md",
+    ".claude/skills/ui-designer/SKILL.md",
+    ".claude/skills/ux-designer/SKILL.md",
+    ".rar-ai/DECISIONS.md",
+    ".rar-ai/DESIGN_GUIDE.md",
+    ".rar-ai/ENGINEERING_FRAMEWORK.md",
+    ".rar-ai/PROJECT_BRIEF.md",
+    ".rar-ai/PROJECT_STATE.md",
+    ".rar-ai/PROMPTS.md",
+    ".rar-ai/PROTOCOL.md",
+    ".rar-ai/ROLE_PLAYBOOK.md",
+    ".rar-ai/SKILL_SOURCES.md",
+    ".rar-ai/TASK_TEMPLATE.md",
+    ".rar-ai/USAGE_OPTIMIZATION.md",
+    ".rar-ai/impeccable_qa.py",
+    ".rar-ai/tasks/README.md",
+    ".rar-ai/visual_qa.py",
+    "CLAUDE.md",
+    "GEMINI.md"
+  ],
+  "conflicts": [
+    {
+      "path": "AGENTS.md",
+      "currentBlob": "e9e314d54feee090b10029ca40aa9b4aef03e5ff",
+      "incomingBlob": "99f4f086a744861349451cf3449c6eed8c1577b7"
+    }
+  ],
+  "same": []
+}

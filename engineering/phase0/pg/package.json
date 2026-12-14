@@ -1,0 +1,8 @@
+{
+  "name": "rar-s002-pg-spike",
+  "private": true,
+  "type": "module",
+  "description": "S002 real PostgreSQL validation (synthetic data only)",
+  "scripts": { "test": "node run.mjs" },
+  "dependencies": { "pg": "8.23.1" }
+}

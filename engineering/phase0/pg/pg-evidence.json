@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-14T12:25:45.159Z",
+  "task": "S002",
+  "environment": "PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1); Node v22.23.5",
+  "command": "npm test (engineering/phase0/pg)",
+  "results": [
+    {
+      "name": "App role is not owner, not superuser, NOBYPASSRLS",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "name": "Opening and purchase receipts/bill",
+      "status": "PASS",
+      "ms": 17
+    },
+    {
+      "name": "Ship, invoice, collect, pay and reconcile",
+      "status": "PASS",
+      "ms": 6
+    },
+    {
+      "name": "Retry exact command has no side effects",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "name": "Same source changed payload rejected",
+      "status": "PASS",
+      "ms": 0
+    },
+    {
+      "name": "Unbalanced journal rejected atomically",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "name": "Single-line journal rejected",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "name": "Negative stock rejected without ledger mutation",
+      "status": "PASS",
+      "ms": 3
+    },
+    {
+      "name": "RLS: other tenant sees zero rows of T1",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "name": "RLS: no scope set returns zero rows and posting denied",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "name": "RLS WITH CHECK: direct insert into another tenant denied",
+      "status": "PASS",
+      "ms": 0
+    },
+    {
+      "name": "Composite FK: company of another tenant cannot be referenced",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "name": "Append-only: app role cannot UPDATE or DELETE ledger lines",
+      "status": "PASS",
+      "ms": 1
+    },
+    {
+      "name": "Same source allowed in distinct scope",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "name": "Pooled connection does not leak scope to next transaction",
+      "status": "PASS",
+      "ms": 0
+    },
+    {
+      "name": "Concurrent duplicate posts (20x same source): exactly one posted",
+      "status": "PASS",
+      "ms": 40
+    },
+    {
+      "name": "Concurrent oversell (30x -5 against 80 units): stock never negative, exactly 16 succeed",
+      "status": "PASS",
+      "ms": 31
+    },
+    {
+      "name": "Closed period denies new posting",
+      "status": "PASS",
+      "ms": 2
+    },
+    {
+      "name": "Trial balance sums to zero per company",
+      "status": "PASS",
+      "ms": 0
+    }
+  ]
+}

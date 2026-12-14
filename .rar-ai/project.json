@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "rar-saas-os",
+  "profile": "node",
+  "risk": "critical",
+  "production_auto": false
+}
