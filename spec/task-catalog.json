@@ -17,17 +17,17 @@
         "S000"
       ],
       "acceptance": "Exact commit, profile/risk, reviewed diff and validation",
-      "status": "PLANNED"
+      "status": "REVIEW"
     },
     {
       "id": "S002",
       "phase": "P0",
-      "title": "Engine/stack/license spike and ADRs 001–002",
+      "title": "Engine/stack/license spike and ADRs 001\u2013002",
       "dependsOn": [
         "S000"
       ],
       "acceptance": "Reproducible prototype, license inventory, deployment costs approved",
-      "status": "PLANNED"
+      "status": "REVIEW"
     },
     {
       "id": "S003",
@@ -48,7 +48,7 @@
         "S002"
       ],
       "acceptance": "Clean checkout builds; CI smoke evidence",
-      "status": "PLANNED"
+      "status": "REVIEW"
     },
     {
       "id": "S110",
@@ -58,7 +58,7 @@
         "S100"
       ],
       "acceptance": "Two tenant isolation tests incl FKs/jobs/storage",
-      "status": "PLANNED"
+      "status": "IN_PROGRESS"
     },
     {
       "id": "S120",
@@ -68,7 +68,7 @@
         "S110"
       ],
       "acceptance": "Deny-by-default endpoint tests, maker-checker",
-      "status": "PLANNED"
+      "status": "IN_PROGRESS"
     },
     {
       "id": "S130",
@@ -78,7 +78,7 @@
         "S120"
       ],
       "acceptance": "Navigation and scoped switch; module dependency tests",
-      "status": "PLANNED"
+      "status": "IN_PROGRESS"
     },
     {
       "id": "S140",

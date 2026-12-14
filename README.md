@@ -2,7 +2,7 @@
 
 AI-Powered Universal Business Operating System. One Platform. Multiple Companies. All Business Operations.
 
-**Status:** specification 1.0 approved by PR #1; Phase 0 engineering discovery started; application implementation not started. This is not a software release.
+**Status:** specification 1.0 approved by PR #1. Application foundation in progress (S100–S130: login, multi-company workspace, dashboard). Not a software release; nothing deployed. Run it locally: [docs/phase1/S100_FOUNDATION.md](docs/phase1/S100_FOUNDATION.md).
 
 - [Master Blueprint & Engineering Specification](docs/MASTER_BLUEPRINT.md) — approved authoritative product baseline.
 - [Module & submenu catalog](docs/MODULE_CATALOG.md) / [machine-readable manifest](spec/module-catalog.json)
