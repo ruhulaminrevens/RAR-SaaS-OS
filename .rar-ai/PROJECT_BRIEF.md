@@ -1,0 +1,11 @@
+# Project brief — RAR SaaS OS
+- Repository (owner/name): ruhulaminrevens/RAR-SaaS-OS
+- Default branch: main
+- Purpose / users: AI-powered multi-company business operating system (ERP, WorkSuite, commerce, manufacturing, AI). Users: platform admins, tenant owners, company staff. See docs/MASTER_BLUEPRINT.md.
+- Scope / exclusions: approved scope = docs/MODULE_CATALOG.md (30 modules, 311 leaves) and docs/ENGINEERING_BACKLOG.md (49 tasks). No unapproved integration into NABIAD/SUNMARK; no production writes, paid services or releases.
+- Stack / environments: proposed ADR-001 — TypeScript monorepo, Node API, React UI, PostgreSQL 16 with RLS. Local development only; no hosted environment yet.
+- Existing rules / build / tests: AGENTS.md product rules; `npm test` / `npm run test:db` once S100 lands.
+- Critical data / compatibility / security: tenant isolation (RLS), integer minor-unit money, immutable audit, synthetic fixtures only, no secrets in repo.
+- Release / deployment policy and approval owner: Ruhul (repository owner) authorizes every merge and deploy separately.
+- Acceptance criteria: docs/ACCEPTANCE.md gates G00–G14.
+- Protocol revision pinned: RAR AI Project OS v3.0.0 @ 459ac1809e8e5d45ff563814381e5151d32b6a74
