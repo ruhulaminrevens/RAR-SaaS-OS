@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p . && vite build",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test:e2e": "tsx e2e/foundation.e2e.ts"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -17,6 +18,11 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "typescript": "6.0.2",
-    "vite": "8.4.3"
+    "vite": "8.4.3",
+    "playwright": "1.63.0",
+    "tsx": "4.23.16",
+    "pg": "8.23.1",
+    "@types/pg": "8.23.1",
+    "@rar/db": "*"
   }
 }

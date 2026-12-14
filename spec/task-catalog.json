@@ -22,7 +22,7 @@
     {
       "id": "S002",
       "phase": "P0",
-      "title": "Engine/stack/license spike and ADRs 001\u2013002",
+      "title": "Engine/stack/license spike and ADRs 001–002",
       "dependsOn": [
         "S000"
       ],
@@ -58,7 +58,7 @@
         "S100"
       ],
       "acceptance": "Two tenant isolation tests incl FKs/jobs/storage",
-      "status": "IN_PROGRESS"
+      "status": "REVIEW"
     },
     {
       "id": "S120",
@@ -68,7 +68,7 @@
         "S110"
       ],
       "acceptance": "Deny-by-default endpoint tests, maker-checker",
-      "status": "IN_PROGRESS"
+      "status": "REVIEW"
     },
     {
       "id": "S130",
@@ -78,7 +78,7 @@
         "S120"
       ],
       "acceptance": "Navigation and scoped switch; module dependency tests",
-      "status": "IN_PROGRESS"
+      "status": "REVIEW"
     },
     {
       "id": "S140",
@@ -88,7 +88,7 @@
         "S120"
       ],
       "acceptance": "Immutable audit, replay, independent approval tests",
-      "status": "PLANNED"
+      "status": "REVIEW"
     },
     {
       "id": "S190",
@@ -99,7 +99,7 @@
         "S140"
       ],
       "acceptance": "P1 gate evidence",
-      "status": "PLANNED"
+      "status": "REVIEW"
     },
     {
       "id": "S200",

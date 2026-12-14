@@ -1,0 +1,94 @@
+{
+  "suite": "S190 browser regression",
+  "at": "2026-12-14T13:40:18.605Z",
+  "browser": "chromium chromium",
+  "passed": 17,
+  "failed": 0,
+  "results": [
+    {
+      "name": "login, choose company, dashboard",
+      "status": "PASS",
+      "ms": 339
+    },
+    {
+      "name": "wrong password shows an error and no session",
+      "status": "PASS",
+      "ms": 221
+    },
+    {
+      "name": "command palette (Ctrl+K) finds and opens a page",
+      "status": "PASS",
+      "ms": 244
+    },
+    {
+      "name": "company settings save with optimistic locking",
+      "status": "PASS",
+      "ms": 216
+    },
+    {
+      "name": "module catalog refuses a module with missing dependencies",
+      "status": "PASS",
+      "ms": 155
+    },
+    {
+      "name": "multi-tab: switching company in one tab pauses the other",
+      "status": "PASS",
+      "ms": 404
+    },
+    {
+      "name": "invite a viewer; the new person registers from the link",
+      "status": "PASS",
+      "ms": 995
+    },
+    {
+      "name": "maker-checker: privileged invite waits for a second admin and runs after approval",
+      "status": "PASS",
+      "ms": 1344
+    },
+    {
+      "name": "turn on MFA, then sign-in asks for the code",
+      "status": "PASS",
+      "ms": 1174
+    },
+    {
+      "name": "forgot password: reset link works once and old sessions end",
+      "status": "PASS",
+      "ms": 582
+    },
+    {
+      "name": "notifications bell and alerts page",
+      "status": "PASS",
+      "ms": 161
+    },
+    {
+      "name": "access review verifies the audit chain",
+      "status": "PASS",
+      "ms": 135
+    },
+    {
+      "name": "layout desktop light: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 4212
+    },
+    {
+      "name": "layout mobile light: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 3943
+    },
+    {
+      "name": "layout desktop dark: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 4091
+    },
+    {
+      "name": "layout mobile dark: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 3801
+    },
+    {
+      "name": "no unexpected console errors",
+      "status": "PASS",
+      "ms": 0
+    }
+  ]
+}

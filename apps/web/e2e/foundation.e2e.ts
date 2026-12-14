@@ -1,0 +1,290 @@
+// S190 browser regression: real Chromium against the real API + PostgreSQL, synthetic data only.
+// Run: npm run test:e2e   (needs TEST_E2E_DATABASE_URL pointing at a throwaway database; it is reset)
+// Writes artifacts/e2e/{results.json, *.png}.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { migrate, resetDatabase, seed } from '@rar/db';
+import { totpNow } from '../../api/src/lib/totp.ts';
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const out = join(root, 'artifacts/e2e');
+mkdirSync(out, { recursive: true });
+const adminUrl = process.env.TEST_E2E_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/rar_saas_e2e';
+const appPassword = process.env.APP_DB_PASSWORD ?? 'rar_app_dev_only';
+const gen = (p: string) => `${p}-${randomBytes(9).toString('base64url')}`;
+const PASSWORD = gen('E2e'), INVITE_PW = gen('I'), RESET_PW = gen('R'), WRONG_PW = gen('W');
+const PORT = Number(process.env.E2E_PORT ?? 3999);
+const BASE = `http://127.0.0.1:${PORT}`;
+const roleUrl = (u: string) => { const x = new URL(adminUrl); x.username = u; x.password = appPassword; return x.toString(); };
+
+const results: { name: string; status: 'PASS' | 'FAIL'; ms: number; error?: string }[] = [];
+const consoleErrors: string[] = [];
+
+async function step(name: string, fn: () => Promise<void>) {
+  const t = Date.now();
+  try { await fn(); results.push({ name, status: 'PASS', ms: Date.now() - t }); console.log(`PASS ${name}`); }
+  catch (e) { results.push({ name, status: 'FAIL', ms: Date.now() - t, error: String(e).slice(0, 500) }); console.log(`FAIL ${name}\n  ${e}`); }
+}
+function ok(cond: unknown, msg: string) { if (!cond) throw new Error(msg); }
+
+async function newPage(browser: Browser, opts: Parameters<Browser['newContext']>[0] = {}): Promise<{ ctx: BrowserContext; page: Page }> {
+  const ctx = await browser.newContext({ baseURL: BASE, ...opts });
+  const page = await ctx.newPage();
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of (40[0-9]|409|412|422|429)/.test(m.text())) consoleErrors.push(m.text()); });
+  page.on('pageerror', (e) => consoleErrors.push(String(e)));
+  return { ctx, page };
+}
+async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+async function pick(page: Page, code: string) {
+  await page.getByRole('heading', { name: 'Choose a company' }).waitFor();
+  await page.locator('.ws-item', { hasText: code }).click();
+  await page.getByRole('heading', { name: 'Executive overview' }).waitFor();
+}
+
+async function main() {
+  await resetDatabase(adminUrl);
+  await migrate(adminUrl, appPassword, () => {});
+  await seed(adminUrl, PASSWORD);
+  const admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+
+  const server = spawn(process.execPath, ['--import', 'tsx', join(root, 'apps/api/src/server.ts')], {
+    env: {
+      ...process.env, NODE_ENV: 'e2e', PORT: String(PORT), DATABASE_URL: roleUrl('rar_app'), WORKER_DATABASE_URL: roleUrl('rar_worker'),
+      MFA_ENCRYPTION_KEY: randomBytes(32).toString('base64'), STORAGE_DIR: mkdtempSync(join(tmpdir(), 'rar-e2e-')), PUBLIC_BASE_URL: BASE, JOBS_DISABLED: 'false',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let serverLog = '';
+  server.stdout.on('data', (d) => { serverLog += d; });
+  server.stderr.on('data', (d) => { serverLog += d; });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(`${BASE}/api/v1/health`)).ok) break; } catch { /* starting */ }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const { ctx: ownerCtx, page: owner } = await newPage(browser, { viewport: { width: 1440, height: 900 } });
+
+    await step('login, choose company, dashboard', async () => {
+      await signIn(owner, 'owner@demo.example');
+      await pick(owner, 'DDL');
+      ok(await owner.locator('.kpi').count() >= 3, 'KPI cards missing');
+      await owner.screenshot({ path: join(out, 'dashboard-desktop.png') });
+    });
+
+    await step('wrong password shows an error and no session', async () => {
+      const { ctx, page } = await newPage(browser);
+      await signIn(page, 'owner@demo.example', WRONG_PW);
+      await page.getByRole('alert').waitFor();
+      ok(page.url().endsWith('/login'), 'should stay on login');
+      await ctx.close();
+    });
+
+    await step('command palette (Ctrl+K) finds and opens a page', async () => {
+      await owner.keyboard.press('Control+k');
+      await owner.getByRole('combobox', { name: 'Search' }).fill('branch');
+      await owner.getByRole('option', { name: /Branches/ }).first().waitFor();
+      await owner.keyboard.press('Enter');
+      await owner.getByRole('heading', { name: 'Branches' }).waitFor();
+      await owner.locator('td.ws-code').first().waitFor();
+    });
+
+    await step('company settings save with optimistic locking', async () => {
+      await owner.goto('/organization/legal-entities');
+      await owner.getByLabel('Trade name').fill('Demo Distribution Trade');
+      await owner.getByRole('button', { name: 'Save changes' }).click();
+      await owner.getByText('Saved.').waitFor();
+      // a concurrent change makes the next save stale
+      await admin.query("UPDATE app.companies SET version = version + 1 WHERE code = 'DDL'");
+      await owner.getByLabel('Trade name').fill('Lost update');
+      await owner.getByRole('button', { name: 'Save changes' }).click();
+      await owner.getByText(/Someone else changed these settings/).waitFor();
+      const t = (await admin.query("SELECT trade_name FROM app.companies WHERE code = 'DDL'")).rows[0].trade_name;
+      ok(t === 'Demo Distribution Trade', `trade name was overwritten: ${t}`);
+    });
+
+    await step('module catalog refuses a module with missing dependencies', async () => {
+      await owner.goto('/addons/module-catalog');
+      const row = owner.getByRole('row', { name: /M04/ });
+      await row.getByRole('button', { name: 'Turn on' }).click();
+      await owner.getByRole('alert').filter({ hasText: /depends on/ }).waitFor();
+    });
+
+    await step('multi-tab: switching company in one tab pauses the other', async () => {
+      const tab2 = await ownerCtx.newPage();
+      await tab2.goto('/command-center/executive-overview');
+      await tab2.getByRole('heading', { name: 'Executive overview' }).waitFor();
+      await tab2.getByLabel('Company').selectOption({ label: 'DMF · Demo Manufacturing Ltd' }).catch(async () => {
+        const v = await tab2.locator('#company-switch option', { hasText: 'DMF' }).getAttribute('value');
+        await tab2.getByLabel('Company').selectOption(v!);
+      });
+      await owner.getByText(/switched company in another tab/).waitFor();
+      await owner.screenshot({ path: join(out, 'multitab-paused.png') });
+      // a write from the stale tab is refused by the server, not applied to DMF
+      const r = await owner.evaluate(async (ddl) => {
+        const csrf = document.cookie.split('; ').find((c) => c.startsWith('rar_csrf='))!.slice(9);
+        const res = await fetch('/api/v1/branches', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'x-rar-company': ddl }, body: JSON.stringify({ code: 'STALE', name: 'Stale tab' }) });
+        return res.status;
+      }, (await admin.query("SELECT id FROM app.companies WHERE code = 'DDL'")).rows[0].id);
+      ok(r === 409, `stale write status ${r}`);
+      await owner.getByRole('button', { name: 'Continue with current company' }).click();
+      await owner.waitForFunction(() => (document.querySelector('#company-switch') as HTMLSelectElement | null)?.selectedOptions[0]?.textContent?.startsWith('DMF'), null, { timeout: 5000 });
+      ok(await owner.getByText(/switched company in another tab/).count() === 0, 'banner still shown');
+      await tab2.close();
+    });
+
+    await step('invite a viewer; the new person registers from the link', async () => {
+      const { ctx, page } = await newPage(browser);
+      await signIn(page, 'admin@demo.example');
+      await pick(page, 'DDL');
+      await page.goto('/access/invitations');
+      await page.getByLabel('Email').fill('new.viewer@demo.example');
+      await page.getByLabel('Role').selectOption({ label: 'Viewer' });
+      await page.getByRole('button', { name: 'Send invitation' }).click();
+      const link = (await page.locator('code.wrap').textContent())!;
+      ok(link.includes('/invite#token='), 'no link');
+      await ctx.close();
+      const anon = await newPage(browser);
+      await anon.page.goto(link.replace(/^https?:\/\/[^/]+/, ''));
+      await anon.page.getByLabel('Your name').fill('New Viewer');
+      await anon.page.getByLabel(/Password/).fill(INVITE_PW);
+      await anon.page.getByRole('button', { name: 'Create account and join' }).click();
+      await anon.page.getByRole('heading', { name: 'Executive overview' }).waitFor();
+      await anon.ctx.close();
+    });
+
+    await step('maker-checker: privileged invite waits for a second admin and runs after approval', async () => {
+      const { ctx, page } = await newPage(browser);
+      await signIn(page, 'admin@demo.example');
+      await pick(page, 'DDL');
+      await page.goto('/access/invitations');
+      await page.getByLabel('Email').fill('new.owner@demo.example');
+      await page.getByLabel('Role').selectOption({ label: 'Owner (needs approval)' });
+      await page.getByRole('button', { name: 'Send invitation' }).click();
+      await page.getByText(/only after another admin approves/).waitFor();
+      await page.goto('/command-center/approvals-inbox');
+      await page.getByText('Waiting for another approver.').waitFor();
+      ok(await page.getByRole('button', { name: 'Approve' }).count() === 0, 'maker can see Approve');
+      await ctx.close();
+      await owner.getByLabel('Company').selectOption(await owner.locator('#company-switch option', { hasText: 'DDL' }).getAttribute('value') as string);
+      await owner.goto('/command-center/approvals-inbox');
+      await owner.getByRole('heading', { name: /Invite new.owner@demo.example/ }).waitFor();
+      await owner.getByRole('button', { name: 'Approve' }).click();
+      for (let i = 0; i < 50; i++) {
+        const s = (await admin.query("SELECT state FROM app.approval_requests WHERE summary LIKE 'Invite new.owner%'")).rows[0].state;
+        if (s === 'executed') return;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      throw new Error('approval not executed by the worker');
+    });
+
+    await step('turn on MFA, then sign-in asks for the code', async () => {
+      const { ctx, page } = await newPage(browser);
+      await signIn(page, 'retail@demo.example');
+      await page.getByRole('heading', { name: 'Executive overview' }).waitFor();
+      await page.goto('/account');
+      await page.getByRole('button', { name: 'Turn on' }).click();
+      const secret = (await page.getByLabel('Setup key').textContent())!.replace(/\s/g, '');
+      await page.getByLabel('6-digit code').fill(totpNow(secret));
+      await page.getByRole('button', { name: 'Confirm and turn on' }).click();
+      await page.getByText('Save these recovery codes now.').waitFor();
+      await page.screenshot({ path: join(out, 'mfa-recovery-codes.png') });
+      await page.getByRole('button', { name: 'I saved them' }).click();
+      await page.getByRole('link', { name: /Retail/ }).click().catch(() => {});
+      await ctx.close();
+      const fresh = await newPage(browser);
+      await signIn(fresh.page, 'retail@demo.example');
+      await fresh.page.getByRole('heading', { name: 'Two-step verification' }).waitFor();
+      await fresh.page.getByLabel('Code').fill('000000');
+      await fresh.page.getByRole('button', { name: 'Verify' }).click();
+      await fresh.page.getByRole('alert').waitFor();
+      await fresh.page.getByLabel('Code').fill(totpNow(secret));
+      await fresh.page.getByRole('button', { name: 'Verify' }).click();
+      await fresh.page.getByRole('heading', { name: 'Executive overview' }).waitFor();
+      await fresh.ctx.close();
+    });
+
+    await step('forgot password: reset link works once and old sessions end', async () => {
+      const { ctx, page } = await newPage(browser);
+      await page.goto('/forgot-password');
+      await page.getByLabel('Email').fill('viewer@demo.example');
+      await page.getByRole('button', { name: 'Send reset link' }).click();
+      await page.getByText(/If that email has an account/).waitFor();
+      const link = (await admin.query("SELECT payload->>'link' AS l FROM app.mail_outbox WHERE to_email = 'viewer@demo.example' AND template = 'password_reset' ORDER BY created_at DESC LIMIT 1")).rows[0].l as string;
+      await page.goto(link.replace(/^https?:\/\/[^/]+/, ''));
+      await page.getByLabel('New password', { exact: true }).fill(RESET_PW);
+      await page.getByLabel('Repeat new password').fill(RESET_PW);
+      await page.getByRole('button', { name: 'Change password' }).click();
+      await page.getByText('Password changed.').waitFor();
+      ok(!page.url().includes('token='), 'token left in URL');
+      await signIn(page, 'viewer@demo.example', RESET_PW);
+      await page.getByRole('heading', { name: 'Executive overview' }).waitFor();
+      await ctx.close();
+    });
+
+    await step('notifications bell and alerts page', async () => {
+      await owner.goto('/command-center/executive-overview');
+      await owner.getByRole('button', { name: /Notifications/ }).click();
+      await owner.getByRole('region', { name: 'Notifications' }).waitFor();
+      await owner.getByRole('link', { name: 'See all alerts' }).click();
+      await owner.getByRole('heading', { name: 'Alerts' }).waitFor();
+    });
+
+    await step('access review verifies the audit chain', async () => {
+      await owner.goto('/access/access-review');
+      await owner.getByRole('button', { name: 'Verify audit chain' }).click();
+      await owner.getByText(/Chain intact/).waitFor();
+    });
+
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]] as const) {
+        await step(`layout ${label} ${scheme}: no horizontal overflow on key screens`, async () => {
+          const { ctx, page } = await newPage(browser, { viewport, colorScheme: scheme });
+          await signIn(page, 'owner@demo.example');
+          await pick(page, 'DDL');
+          for (const path of ['/command-center/executive-overview', '/organization/legal-entities', '/access/users', '/command-center/approvals-inbox', '/addons/module-catalog', '/account']) {
+            await page.goto(path);
+            await page.locator('main h1').first().waitFor();
+            await page.waitForLoadState('networkidle');
+            await page.screenshot({ path: join(out, `${label}-${scheme}${path.replace(/\//g, '_')}.png`) });
+            const overflow = await page.evaluate(() => {
+              const over = document.documentElement.scrollWidth - window.innerWidth;
+              const wide = [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 && !el.closest('.sidebar'));
+              return { over, el: wide.slice(0, 4).map((w) => `${w.tagName}.${w.className}`).join(' ') };
+            });
+            ok(overflow.over <= 1, `${path} overflows by ${overflow.over}px (${overflow.el})`);
+          }
+          await ctx.close();
+        });
+      }
+    }
+
+    await step('no unexpected console errors', async () => { ok(consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | ')); });
+  } finally {
+    await browser.close();
+    server.kill('SIGTERM');
+    await admin.end();
+  }
+
+  const failed = results.filter((r) => r.status === 'FAIL');
+  const summary = { suite: 'S190 browser regression', at: new Date().toISOString(), browser: `chromium ${chromium.name()}`, passed: results.length - failed.length, failed: failed.length, results };
+  writeFileSync(join(out, 'results.json'), JSON.stringify(summary, null, 2));
+  writeFileSync(join(out, 'server.log'), serverLog);
+  console.log(`\n${summary.passed}/${results.length} passed`);
+  process.exit(failed.length ? 1 : 0);
+}
+
+await main();

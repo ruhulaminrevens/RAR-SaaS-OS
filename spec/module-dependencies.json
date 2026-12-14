@@ -1,0 +1,33 @@
+{
+  "specVersion": "1.0",
+  "note": "S130 module dependency graph. Core modules are always enabled for every tenant; platform modules are never tenant-entitled. A module can be enabled only when every dependency is enabled, and disabled only when no enabled module depends on it.",
+  "core": ["M01", "M02", "M03", "M29"],
+  "platformOnly": ["M30"],
+  "dependencies": {
+    "M04": ["M27"],
+    "M05": [],
+    "M06": ["M05", "M09"],
+    "M07": ["M06", "M11"],
+    "M08": ["M09", "M10"],
+    "M09": [],
+    "M10": ["M09"],
+    "M11": [],
+    "M12": ["M11"],
+    "M13": ["M11"],
+    "M14": ["M11"],
+    "M15": ["M10", "M11"],
+    "M16": ["M08", "M10"],
+    "M17": [],
+    "M18": ["M11", "M17"],
+    "M19": [],
+    "M20": ["M06", "M10", "M12"],
+    "M21": ["M06", "M10"],
+    "M22": [],
+    "M23": [],
+    "M24": ["M05"],
+    "M25": ["M11"],
+    "M26": [],
+    "M27": [],
+    "M28": []
+  }
+}

@@ -25,17 +25,40 @@ export function can(grants: readonly Grant[], permission: string): boolean {
 export interface CatalogLeaf { label: string; route: string; permission: string }
 export interface CatalogModule { id: string; name: string; route: string; phase: string; rule: string; submenus: CatalogLeaf[] }
 
-const catalogPath = new URL('../../../../spec/module-catalog.json', import.meta.url);
-export const catalog: CatalogModule[] = (JSON.parse(readFileSync(catalogPath, 'utf8')) as { modules: CatalogModule[] }).modules;
+const specDir = new URL('../../../../spec/', import.meta.url);
+const readSpec = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, specDir), 'utf8')) as T;
+
+export const catalog: CatalogModule[] = readSpec<{ modules: CatalogModule[] }>('module-catalog.json').modules;
+export const moduleSpec = readSpec<{ core: string[]; platformOnly: string[]; dependencies: Record<string, string[]> }>('module-dependencies.json');
+export const templates = readSpec<{ templates: { id: string; name: string; description: string; modules: string[] }[] }>('business-templates.json').templates;
+
+/** permission prefix (route slug) -> module id, e.g. "accounting" -> "M11" */
+export const moduleBySlug = new Map(catalog.map((m) => [m.route.slice(1), m.id]));
+export const moduleOfPermission = (p: string) => moduleBySlug.get(p.split('.')[0] ?? '');
 
 /** Routes that have a working screen in this build; everything else is shown as planned. */
-export const IMPLEMENTED_ROUTES = new Set(['/command-center/executive-overview']);
+export const IMPLEMENTED_ROUTES = new Set([
+  '/command-center/executive-overview',
+  '/command-center/approvals-inbox',
+  '/command-center/alerts',
+  '/organization/legal-entities',
+  '/organization/branches',
+  '/organization/business-templates',
+  '/access/users',
+  '/access/invitations',
+  '/access/sessions',
+  '/access/mfa',
+  '/access/access-review',
+  '/addons/module-catalog',
+  '/documents/media-library',
+]);
 
 export interface NavModule { id: string; name: string; route: string; phase: string; items: (CatalogLeaf & { available: boolean })[] }
 
-/** Server-side navigation: only leaves the caller may read are returned. */
-export function navigationFor(grants: readonly Grant[], modules: readonly CatalogModule[] = catalog): NavModule[] {
+/** Server-side navigation: only entitled modules and leaves the caller may read. */
+export function navigationFor(grants: readonly Grant[], entitled: ReadonlySet<string> | null = null, modules: readonly CatalogModule[] = catalog): NavModule[] {
   return modules
+    .filter((m) => entitled === null || entitled.has(m.id))
     .map((m) => ({
       id: m.id, name: m.name, route: m.route, phase: m.phase,
       items: m.submenus.filter((s) => can(grants, s.permission)).map((s) => ({ ...s, available: IMPLEMENTED_ROUTES.has(s.route) })),

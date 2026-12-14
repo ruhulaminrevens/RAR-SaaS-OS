@@ -6,7 +6,7 @@ if (!adminUrl) throw new Error('MIGRATION_DATABASE_URL is required (see .env.exa
 if (cmd === 'migrate') {
   const pw = process.env.APP_DB_PASSWORD;
   if (!pw) throw new Error('APP_DB_PASSWORD is required');
-  const applied = await migrate(adminUrl, pw);
+  const applied = await migrate(adminUrl, pw, console.log, process.env.WORKER_DB_PASSWORD ?? pw);
   console.log(applied.length ? `${applied.length} migration(s) applied` : 'database up to date');
 } else if (cmd === 'seed') {
   await seed(adminUrl, process.env.SEED_PASSWORD ?? 'ChangeMe-Dev-Only-1');

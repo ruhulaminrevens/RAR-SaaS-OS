@@ -1,5 +1,8 @@
 import pg from 'pg';
+import { readFileSync } from 'node:fs';
 import { hashPassword } from './password.ts';
+
+const TEMPLATES = (JSON.parse(readFileSync(new URL('../../../spec/business-templates.json', import.meta.url), 'utf8')) as { templates: { id: string; modules: string[] }[] }).templates;
 
 /**
  * Synthetic demo data only (see AGENTS.md: no real customer data).
@@ -8,17 +11,18 @@ import { hashPassword } from './password.ts';
 export const SEED = {
   tenants: [
     { slug: 'demo-distribution', name: 'Demo Distribution Group', companies: [
-      { code: 'DDL', legal_name: 'Demo Distribution Ltd', branches: [['DHK', 'Dhaka HQ'], ['CTG', 'Chattogram Depot']] },
-      { code: 'DMF', legal_name: 'Demo Manufacturing Ltd', branches: [['GZP', 'Gazipur Factory']] },
+      { code: 'DDL', legal_name: 'Demo Distribution Ltd', template: 'distribution', branches: [['DHK', 'Dhaka HQ'], ['CTG', 'Chattogram Depot']] },
+      { code: 'DMF', legal_name: 'Demo Manufacturing Ltd', template: 'manufacturing', branches: [['GZP', 'Gazipur Factory']] },
     ] },
     { slug: 'sample-retail', name: 'Sample Retail Co', companies: [
-      { code: 'SRC', legal_name: 'Sample Retail Company', branches: [['MIR', 'Mirpur Outlet']] },
+      { code: 'SRC', legal_name: 'Sample Retail Company', template: 'retail', branches: [['MIR', 'Mirpur Outlet']] },
     ] },
   ],
   roles: [
-    { code: 'owner', name: 'Owner', permissions: ['*'] },
-    { code: 'accountant', name: 'Accountant', permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'accounting.*', 'treasury.*', 'invoicing.*', 'reports.*'] },
-    { code: 'viewer', name: 'Viewer', permissions: ['command-center.executive-overview.read', 'command-center.personal-workspace.read'] },
+    { code: 'owner', name: 'Owner', privileged: true, permissions: ['*'] },
+    { code: 'admin', name: 'Administrator', privileged: true, permissions: ['command-center.*', 'organization.*', 'access.*', 'addons.*', 'documents.*'] },
+    { code: 'accountant', name: 'Accountant', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'accounting.*', 'treasury.*', 'invoicing.*', 'reports.*'] },
+    { code: 'viewer', name: 'Viewer', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.personal-workspace.read'] },
   ],
   users: [
     { email: 'owner@demo.example', name: 'Demo Owner', grants: [
@@ -31,6 +35,14 @@ export const SEED = {
     { email: 'retail@demo.example', name: 'Retail Owner', grants: [
       { tenant: 'sample-retail', companies: ['SRC'], role: 'owner' },
     ] },
+    { email: 'admin@demo.example', name: 'Demo Admin', grants: [
+      { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'admin' },
+    ] },
+  ],
+  /** Maker-checker policies (S140): who may approve which privileged action. */
+  approvalPolicies: [
+    { kind: 'access.invitation', approver: 'access.invitations.approve', required: 1 },
+    { kind: 'access.role-grant', approver: 'access.roles.approve', required: 1 },
   ],
 } as const;
 
@@ -50,12 +62,17 @@ export async function seed(adminUrl: string, password: string): Promise<void> {
     }
     for (const t of SEED.tenants) {
       const tenant = await one<{ id: string }>(
-        `INSERT INTO app.tenants(slug, name) VALUES ($1,$2) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [t.slug, t.name]);
+        // MFA enforcement is off in the synthetic dev seed so a fresh checkout can sign in; tests turn it on.
+        `INSERT INTO app.tenants(slug, name, enforce_mfa_privileged) VALUES ($1,$2,false) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [t.slug, t.name]);
       const companyIds = new Map<string, string>();
       for (const co of t.companies) {
         const row = await one<{ id: string }>(
-          `INSERT INTO app.companies(tenant_id, code, legal_name) VALUES ($1,$2,$3)
-           ON CONFLICT (tenant_id, code) DO UPDATE SET legal_name = EXCLUDED.legal_name RETURNING id`, [tenant.id, co.code, co.legal_name]);
+          `INSERT INTO app.companies(tenant_id, code, legal_name, business_template) VALUES ($1,$2,$3,$4)
+           ON CONFLICT (tenant_id, code) DO UPDATE SET legal_name = EXCLUDED.legal_name RETURNING id`, [tenant.id, co.code, co.legal_name, co.template]);
+        const tpl = TEMPLATES.find((x) => x.id === co.template);
+        for (const m of tpl?.modules ?? []) {
+          await c.query('INSERT INTO app.module_entitlements(tenant_id, module_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [tenant.id, m]);
+        }
         companyIds.set(co.code, row.id);
         for (const [code, name] of co.branches) {
           await c.query(`INSERT INTO app.branches(tenant_id, company_id, code, name) VALUES ($1,$2,$3,$4)
@@ -65,12 +82,16 @@ export async function seed(adminUrl: string, password: string): Promise<void> {
       const roleIds = new Map<string, string>();
       for (const r of SEED.roles) {
         const row = await one<{ id: string }>(
-          `INSERT INTO app.roles(tenant_id, code, name) VALUES ($1,$2,$3) ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
-          [tenant.id, r.code, r.name]);
+          `INSERT INTO app.roles(tenant_id, code, name, is_privileged) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name, is_privileged = EXCLUDED.is_privileged RETURNING id`,
+          [tenant.id, r.code, r.name, r.privileged]);
         roleIds.set(r.code, row.id);
         for (const perm of r.permissions) {
           await c.query(`INSERT INTO app.role_permissions(tenant_id, role_id, permission) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [tenant.id, row.id, perm]);
         }
+      }
+      for (const p of SEED.approvalPolicies) {
+        await c.query(`INSERT INTO app.approval_policies(tenant_id, kind, approver_permission, required_approvals) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+          [tenant.id, p.kind, p.approver, p.required]);
       }
       for (const u of SEED.users) {
         for (const g of u.grants) {
