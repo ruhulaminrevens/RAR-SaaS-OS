@@ -34,7 +34,7 @@ export async function filesModule(app: FastifyInstance, { core }: { core: Core }
       VALUES (current_tenant(), current_company(), $1, $2, $3, $4, $5, $6, current_app_user())`, [id, name, type, body.length, sha, key]);
     await storage.put(key, body); // inside the transaction: a failed write rolls the metadata back
     await core.audit(w.c, req, 'file.upload', `file:${id}`, { name, size: body.length, type });
-    return reply.code(201).send({ id, name, contentType: type, size: body.length, sha256: sha });
+    reply.code(201); return { id, name, contentType: type, size: body.length, sha256: sha }; // sent after COMMIT
   }));
 
   app.get('/api/v1/files/:id/content', async (req, reply) => {

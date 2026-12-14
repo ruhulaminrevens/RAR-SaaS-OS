@@ -2,10 +2,15 @@
   "name": "rar-saas-os",
   "private": true,
   "version": "0.0.0",
-  "description": "RAR SaaS OS application foundation (S100–S130). Not a release.",
+  "description": "RAR SaaS OS application foundation (S100\u2013S130). Not a release.",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build -w @rar/web",
@@ -15,6 +20,7 @@
     "db:seed": "npm run seed -w @rar/db",
     "dev:api": "npm run dev -w @rar/api",
     "dev:web": "npm run dev -w @rar/web",
-    "start": "npm run start -w @rar/api"
+    "start": "npm run start -w @rar/api",
+    "test:e2e": "npm run test:e2e -w @rar/web"
   }
 }

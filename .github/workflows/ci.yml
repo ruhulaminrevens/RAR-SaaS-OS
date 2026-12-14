@@ -11,7 +11,7 @@ concurrency:
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -31,7 +31,7 @@ jobs:
           cache: npm
       - name: Create disposable databases
         run: |
-          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE rar_saas_test' -c 'CREATE DATABASE rar_spike'
+          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE rar_saas_test' -c 'CREATE DATABASE rar_spike' -c 'CREATE DATABASE rar_saas_e2e'
       - run: npm ci
       - run: npm run typecheck
       - name: Unit tests
@@ -40,6 +40,21 @@ jobs:
         run: npm run test:db
       - name: Build web app
         run: npm run build
+      - name: Install Chromium for browser regression
+        run: npx playwright install --with-deps chromium
+      - name: Browser regression (Chromium, real API + PostgreSQL)
+        env:
+          TEST_E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/rar_saas_e2e
+        run: npm run test:e2e
+      - name: Keep browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-evidence
+          path: artifacts/e2e/
+          retention-days: 14
+      - name: Dependency audit
+        run: npm audit --audit-level=high
       - name: S002 PostgreSQL ledger spike
         working-directory: engineering/phase0/pg
         env:

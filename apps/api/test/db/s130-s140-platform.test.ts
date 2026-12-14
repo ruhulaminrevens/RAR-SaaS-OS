@@ -90,6 +90,18 @@ describe('templates and module entitlements', () => {
   });
 });
 
+describe('screens that list data', () => {
+  it('members, roles, invitations, approvals, modules and audit lists load for an owner', async () => {
+    const owner = await ddl('owner@demo.example');
+    for (const url of ['/api/v1/members', '/api/v1/roles', '/api/v1/invitations', '/api/v1/approvals?state=all', '/api/v1/modules', '/api/v1/audit-events', '/api/v1/business-templates', '/api/v1/branches', '/api/v1/files', '/api/v1/notifications', '/api/v1/me/sessions']) {
+      const r = await owner.get(url);
+      expect(r.statusCode, url).toBe(200);
+    }
+    const members = (await owner.get('/api/v1/members')).json();
+    expect(members.items.find((m: { you: boolean }) => m.you).roles.map((r: { name: string }) => r.name)).toContain('Owner');
+  });
+});
+
 describe('global search and notification center', () => {
   it('returns only what the user may see, and treats wildcards as text', async () => {
     const owner = await ddl('owner@demo.example');

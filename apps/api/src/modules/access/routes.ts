@@ -42,7 +42,7 @@ export async function accessModule(app: FastifyInstance, { core }: { core: Core 
          JOIN users u ON u.id = m.user_id
          LEFT JOIN role_assignments ra ON ra.tenant_id = m.tenant_id AND ra.membership_id = m.id AND (ra.company_id IS NULL OR ra.company_id = current_company())
          LEFT JOIN roles r ON r.tenant_id = ra.tenant_id AND r.id = ra.role_id
-        GROUP BY m.id, u.id ORDER BY u.display_name`)).rows;
+        GROUP BY m.tenant_id, m.id, u.id ORDER BY u.display_name`)).rows;
     return { items: rows.map((r) => ({ ...r, you: r.userId === w.scope.userId })),
       can: { invite: w.can('access.invitations.create'), assign: w.can('access.roles.assign'), admin: w.can('access.memberships.admin'), revoke: w.can('access.sessions.admin') } };
   }));
@@ -60,11 +60,11 @@ export async function accessModule(app: FastifyInstance, { core }: { core: Core 
     if (m.user_id === w.scope.userId) throw forbidden('You cannot change your own roles');
     if (role.is_privileged) {
       const a = await createApproval(core, w.c, req, { kind: 'access.role-grant', target: `membership:${membershipId}`, summary: `Give ${m.name} the ${role.name} role`, payload: { membershipId, roleId } });
-      return reply.code(202).send({ status: 'pending_approval', approvalId: a.id });
+      reply.code(202); return { status: 'pending_approval', approvalId: a.id }; // sent after COMMIT
     }
     await w.c.query('INSERT INTO role_assignments (tenant_id, membership_id, role_id) VALUES (current_tenant(), $1, $2) ON CONFLICT DO NOTHING', [membershipId, roleId]);
     await core.audit(w.c, req, 'role.grant', `membership:${membershipId}`, { role: role.name });
-    return reply.code(201).send({ status: 'granted' });
+    reply.code(201); return { status: 'granted' }; // sent after COMMIT
   }));
 
   app.delete('/api/v1/members/:id/roles/:roleId', async (req, reply) => core.inWorkspace(req, async (w) => {
@@ -77,7 +77,7 @@ export async function accessModule(app: FastifyInstance, { core }: { core: Core 
     const r = await w.c.query('DELETE FROM role_assignments WHERE membership_id = $1 AND role_id = $2', [membershipId, roleId]);
     if (!r.rowCount) throw notFound();
     await core.audit(w.c, req, 'role.revoke', `membership:${membershipId}`, { roleId });
-    return reply.code(204).send();
+    reply.code(204); return null; // sent after COMMIT
   }));
 
   app.post('/api/v1/members/:id/actions/:verb', async (req, reply) => core.inWorkspace(req, async (w) => {
@@ -100,7 +100,7 @@ export async function accessModule(app: FastifyInstance, { core }: { core: Core 
       await core.audit(w.c, req, 'membership.revoke-sessions', `membership:${membershipId}`, { revoked: n });
       return { revoked: n };
     }
-    return reply.code(404).send();
+    throw notFound();
   }));
 
   // ---- invitations -------------------------------------------------------------------------------
@@ -136,10 +136,10 @@ export async function accessModule(app: FastifyInstance, { core }: { core: Core 
     if (role.is_privileged) {
       const a = await createApproval(core, w.c, req, { kind: 'access.invitation', target: `invitation:${inv.id}`, summary: `Invite ${email} as ${role.name}`, payload: { invitationId: inv.id } });
       await w.c.query('UPDATE invitations SET approval_request_id = $2 WHERE id = $1', [inv.id, a.id]);
-      return reply.code(202).send({ id: inv.id, state: 'pending_approval', approvalId: a.id });
+      reply.code(202); return { id: inv.id, state: 'pending_approval', approvalId: a.id }; // sent after COMMIT
     }
     const link = await activateInvitation(w.c, inv.id);
-    return reply.code(201).send({ id: inv.id, state: 'active', acceptUrl: link });
+    reply.code(201); return { id: inv.id, state: 'active', acceptUrl: link }; // sent after COMMIT
   }));
 
   app.post('/api/v1/invitations/:id/actions/:verb', async (req) => core.inWorkspace(req, async (w) => {

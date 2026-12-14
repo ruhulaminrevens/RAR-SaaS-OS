@@ -52,7 +52,7 @@ export function DashboardPage() {
         <section className="panel" aria-labelledby="recent-h">
           <h2 id="recent-h">Recent activity</h2>
           {data.recent.length === 0 ? <p className="muted">No activity yet.</p> : (
-            <table className="table">
+            <div className="table-wrap"><table className="table">
               <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Result</th></tr></thead>
               <tbody>
                 {data.recent.map((r, i) => (
@@ -64,7 +64,7 @@ export function DashboardPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
 

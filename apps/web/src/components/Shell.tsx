@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { api, type NavModule, type Workspace } from '../lib/api.ts';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { api, ApiError, type NavModule, type Workspace } from '../lib/api.ts';
+import { CommandPalette } from './CommandPalette.tsx';
+import { NotificationBell } from './NotificationBell.tsx';
 import { useSession } from '../lib/session.tsx';
 
 export interface ShellContext { modules: NavModule[] }
 
 export function Shell() {
-  const { session, switchTo, logout } = useSession();
+  const { session, switchTo, logout, stale, resync } = useSession();
+  const [palette, setPalette] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [modules, setModules] = useState<NavModule[] | null>(null);
   const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
@@ -20,8 +24,17 @@ export function Shell() {
     const ctrl = new AbortController();
     api<{ modules: NavModule[] }>('/navigation', { signal: ctrl.signal })
       .then((r) => setModules(r.modules))
-      .catch((e) => { if (e.name !== 'AbortError') setError(true); });
+      .catch((e) => {
+        if (e instanceof ApiError && e.code === 'mfa_setup_required') setMfaRequired(true);
+        else if (e.name !== 'AbortError') setError(true);
+      });
     return () => ctrl.abort();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(true); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
 
   useEffect(() => { setDrawer(false); }, [location.pathname]);
@@ -63,8 +76,9 @@ export function Shell() {
         <label className="sr-only" htmlFor="nav-search">Search menu</label>
         <input id="nav-search" className="nav-search" type="search" placeholder="Search menu" value={query} onChange={(e) => setQuery(e.target.value)} />
         <nav className="nav-scroll">
+          {mfaRequired && <p className="small">Your role needs two-step verification. <Link to="/account">Turn it on</Link> to open the menu.</p>}
           {error && <p className="error small">Menu failed to load.</p>}
-          {!modules && !error && <p className="muted small">Loading menu…</p>}
+          {!modules && !error && !mfaRequired && <p className="muted small">Loading menu…</p>}
           <ul className="nav-modules">
             {filtered.map((m) => {
               const expanded = query ? true : open[m.id] ?? activeModule?.id === m.id;
@@ -101,6 +115,7 @@ export function Shell() {
             {activeModule && <><span aria-hidden="true">/</span><span>{activeModule.name}</span></>}
             {activeItem && <><span aria-hidden="true">/</span><span aria-current="page">{activeItem.label}</span></>}
           </nav>
+          <button className="search-btn" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K" aria-label="Search (Ctrl+K)"><span aria-hidden="true">⌕</span><span className="search-label">Search</span><kbd>Ctrl K</kbd></button>
           <div className="topbar-right">
             <label className="sr-only" htmlFor="company-switch">Company</label>
             <select id="company-switch" className="company-switch" value={ctx.companyId} onChange={(e) => onSwitch(e.target.value)}>
@@ -110,11 +125,19 @@ export function Shell() {
                 </optgroup>
               ))}
             </select>
-            <span className="user" title={session.user.email}>{session.user.displayName}</span>
+            <NotificationBell />
+            <Link className="user" to="/account" title={`${session.user.email} · My account`}>{session.user.displayName}</Link>
             <button className="link" onClick={logout}>Sign out</button>
           </div>
         </header>
-        <main id="main" className="content" tabIndex={-1}>
+        {stale && (
+          <div className="stale-banner" role="alert">
+            {stale === 'company' ? 'You switched company in another tab. This tab is paused so nothing is saved to the wrong company.' : 'You signed out in another tab.'}
+            <button onClick={() => (stale === 'company' ? resync() : window.location.assign('/login'))}>{stale === 'company' ? 'Continue with current company' : 'Sign in again'}</button>
+          </div>
+        )}
+        {palette && <CommandPalette onClose={() => setPalette(false)} />}
+        <main id="main" className="content" tabIndex={-1} inert={stale ? true : undefined}>
           <Outlet context={{ modules: modules ?? [] } satisfies ShellContext} />
         </main>
       </div>

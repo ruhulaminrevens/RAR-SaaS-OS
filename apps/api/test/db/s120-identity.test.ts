@@ -2,7 +2,12 @@
 // password reset, maker-checker for privileged access, device sessions, shared rate limiting.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { totpNow } from '../../src/lib/totp.ts';
+import { randomBytes } from 'node:crypto';
 import { PASSWORD, setupDb, type Env } from './helpers.ts';
+
+// Synthetic, generated per run so no literal credential lives in the repository.
+const gen = (p: string) => `${p}-${randomBytes(9).toString('base64url')}`;
+const RESET_PW = gen('R'), ANOTHER_PW = gen('A'), INVITE_PW = gen('I'), CHANGED_PW = gen('C'), WRONG_PW = gen('W');
 
 let env: Env;
 beforeAll(async () => { env = await setupDb(); });
@@ -76,7 +81,7 @@ describe('MFA', () => {
 
 describe('password reset', () => {
   it('does not reveal whether an email exists and queues a mail only for real accounts', async () => {
-    const anon = await env.signIn('nobody@demo.example', 'wrong-password-1');
+    const anon = await env.signIn('nobody@demo.example', WRONG_PW);
     const a = await anon.post('/api/v1/auth/password-reset/request', { email: 'nobody@demo.example' });
     const b = await anon.post('/api/v1/auth/password-reset/request', { email: 'viewer@demo.example' });
     expect([a.statusCode, b.statusCode]).toEqual([202, 202]);
@@ -89,13 +94,13 @@ describe('password reset', () => {
     const before = await env.signIn('viewer@demo.example');
     expect((await before.get('/api/v1/session')).statusCode).toBe(200);
     const link = (await lastMail('viewer@demo.example', 'password_reset')).link;
-    const anon = await env.signIn('nobody@demo.example', 'wrong-password-1');
+    const anon = await env.signIn('nobody@demo.example', WRONG_PW);
     expect((await anon.post('/api/v1/auth/password-reset/confirm', { token: tokenOf(link), password: 'short' })).statusCode).toBe(400);
-    expect((await anon.post('/api/v1/auth/password-reset/confirm', { token: tokenOf(link), password: 'A-new-synthetic-pass-1' })).statusCode).toBe(204);
-    expect((await anon.post('/api/v1/auth/password-reset/confirm', { token: tokenOf(link), password: 'Another-pass-123' })).statusCode).toBe(400);
+    expect((await anon.post('/api/v1/auth/password-reset/confirm', { token: tokenOf(link), password: RESET_PW })).statusCode).toBe(204);
+    expect((await anon.post('/api/v1/auth/password-reset/confirm', { token: tokenOf(link), password: ANOTHER_PW })).statusCode).toBe(400);
     expect((await before.get('/api/v1/session')).statusCode).toBe(401);
     expect((await env.signIn('viewer@demo.example')).res.statusCode).toBe(401);
-    expect((await env.signIn('viewer@demo.example', 'A-new-synthetic-pass-1')).res.statusCode).toBe(200);
+    expect((await env.signIn('viewer@demo.example', RESET_PW)).res.statusCode).toBe(200);
   });
 });
 
@@ -109,14 +114,14 @@ describe('invitations and maker-checker', () => {
     expect(r.json().acceptUrl).toContain('/invite#token=');
     const mail = await lastMail('newhire@demo.example', 'invitation');
     expect(mail.link).toBe(r.json().acceptUrl);
-    const anon = await env.signIn('nobody@demo.example', 'x-wrong-pass-1');
+    const anon = await env.signIn('nobody@demo.example', WRONG_PW);
     const look = await anon.get(`/api/v1/auth/invitations/lookup?token=${tokenOf(mail.link)}`);
     expect(look.json()).toMatchObject({ email: 'newhire@demo.example', roleName: 'Viewer', userExists: false });
-    const reg = await anon.post('/api/v1/auth/invitations/register', { token: tokenOf(mail.link), displayName: 'New Hire', password: 'Synthetic-pass-123' });
+    const reg = await anon.post('/api/v1/auth/invitations/register', { token: tokenOf(mail.link), displayName: 'New Hire', password: INVITE_PW });
     expect(reg.statusCode).toBe(200);
     expect(reg.json().context.companyCode).toBe('DDL');
     // token cannot be reused
-    expect((await anon.post('/api/v1/auth/invitations/register', { token: tokenOf(mail.link), displayName: 'Again', password: 'Synthetic-pass-123' })).statusCode).toBe(400);
+    expect((await anon.post('/api/v1/auth/invitations/register', { token: tokenOf(mail.link), displayName: 'Again', password: INVITE_PW })).statusCode).toBe(400);
     await env.worker.drain();
     const note = (await env.admin.query("SELECT count(*)::int n FROM app.notifications WHERE user_id = $1 AND kind = 'invitation.accepted'", [env.ids['admin@demo.example']])).rows[0].n;
     expect(note).toBe(1);
@@ -147,7 +152,7 @@ describe('invitations and maker-checker', () => {
     expect(self.json().code).toBe('self_approval');
 
     // a member without the approver permission cannot decide
-    const viewer = await env.signIn('viewer@demo.example', 'A-new-synthetic-pass-1');
+    const viewer = await env.signIn('viewer@demo.example', RESET_PW);
     expect((await viewer.post(`/api/v1/approvals/${approvalId}/actions/decide`, { decision: 'approve' })).statusCode).toBe(403);
 
     // the owner (independent checker) was notified and approves
@@ -236,8 +241,8 @@ describe('device sessions and revocation', () => {
     await env.admin.query("UPDATE app.users SET mfa_enabled = false WHERE email = 'retail@demo.example'");
     const s1 = await env.signIn('retail@demo.example');
     const s2 = await env.signIn('retail@demo.example');
-    expect((await s1.post('/api/v1/me/password', { currentPassword: 'wrong', newPassword: 'Changed-pass-123' })).statusCode).toBe(400);
-    expect((await s1.post('/api/v1/me/password', { currentPassword: PASSWORD, newPassword: 'Changed-pass-123' })).statusCode).toBe(204);
+    expect((await s1.post('/api/v1/me/password', { currentPassword: 'wrong', newPassword: CHANGED_PW })).statusCode).toBe(400);
+    expect((await s1.post('/api/v1/me/password', { currentPassword: PASSWORD, newPassword: CHANGED_PW })).statusCode).toBe(204);
     expect((await s1.get('/api/v1/session')).statusCode).toBe(200);
     expect((await s2.get('/api/v1/session')).statusCode).toBe(401);
     void a;
@@ -248,7 +253,7 @@ describe('shared rate limiting', () => {
   it('limits are stored in PostgreSQL, so a second API instance sees the same counter', async () => {
     const { buildApp } = await import('../../src/app.ts');
     const second = await buildApp(env.pool, env.config);
-    const attempt = (app: typeof env.app) => app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: 'owner@demo.example', password: 'nope-nope-nope' } });
+    const attempt = (app: typeof env.app) => app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: 'owner@demo.example', password: WRONG_PW } });
     const codes: number[] = [];
     for (let i = 0; i < 6; i++) codes.push((await attempt(env.app)).statusCode);
     for (let i = 0; i < 5; i++) codes.push((await attempt(second)).statusCode);

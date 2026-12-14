@@ -64,7 +64,7 @@ export async function organizationModule(app: FastifyInstance, { core }: { core:
       ON CONFLICT DO NOTHING RETURNING id, code, name, state`, [code, name])).rows[0];
     if (!r) throw domain('duplicate_code', 'A branch with this code already exists');
     await core.audit(w.c, req, 'branch.create', `branch:${code}`);
-    return reply.code(201).send(r);
+    reply.code(201); return r; // sent after COMMIT
   }));
 
   // ---- templates and modules -------------------------------------------------------------------

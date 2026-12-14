@@ -20,7 +20,7 @@ export async function notificationsModule(app: FastifyInstance, { core }: { core
     const id = uuid((req.params as Record<string, unknown>).id, 'id');
     const r = await w.c.query('UPDATE notifications SET read_at = coalesce(read_at, now()) WHERE id = $1', [id]);
     if (!r.rowCount) throw notFound();
-    return reply.code(204).send();
+    reply.code(204); return null; // sent after COMMIT
   }, { allowWithoutMfa: true }));
 
   app.post('/api/v1/notifications/actions/read-all', async (req) => core.inWorkspace(req, async (w) => {
