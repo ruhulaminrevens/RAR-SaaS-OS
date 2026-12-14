@@ -1,15 +1,17 @@
 // S002 real PostgreSQL validation. Synthetic data only; never point at a production database.
 // ADMIN_DATABASE_URL: superuser on a disposable database (creates schema "spike" and two roles).
-// APP_DATABASE_URL:   same database as rar_spike_app (defaults derived from ADMIN url).
 import { readFile, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 
 const adminUrl = process.env.ADMIN_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/rar_spike';
-const appUrl = process.env.APP_DATABASE_URL ?? (() => { const u = new URL(adminUrl); u.username = 'rar_spike_app'; u.password = 'rar_spike_app_dev_only'; return u.toString(); })();
+const appSecret = randomBytes(18).toString('base64url'); // fresh per run, never stored
+const appUrl = (() => { const u = new URL(adminUrl); u.username = 'rar_spike_app'; u.password = appSecret; return u.toString(); })();
 
 const admin = new pg.Client({ connectionString: adminUrl });
 await admin.connect();
 await admin.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
+await admin.query(`ALTER ROLE rar_spike_app PASSWORD ${admin.escapeLiteral(appSecret)}`);
 const pool = new pg.Pool({ connectionString: appUrl, max: 20 });
 
 const T1 = { tenant: 'T1', company: 'C1' }, T2 = { tenant: 'T2', company: 'C2' };

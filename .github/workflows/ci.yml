@@ -1,0 +1,47 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_DB_PASSWORD: rar_app_ci_only
+      TEST_MIGRATION_DATABASE_URL: postgres://postgres:postgres@localhost:5432/rar_saas_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Create disposable databases
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE rar_saas_test' -c 'CREATE DATABASE rar_spike'
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Database integration tests (real PostgreSQL 16)
+        run: npm run test:db
+      - name: Build web app
+        run: npm run build
+      - name: S002 PostgreSQL ledger spike
+        working-directory: engineering/phase0/pg
+        env:
+          ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/rar_spike
+        run: npm ci && npm test

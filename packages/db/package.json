@@ -1,0 +1,13 @@
+{
+  "name": "@rar/db",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "migrate": "tsx src/cli.ts migrate",
+    "seed": "tsx src/cli.ts seed",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": { "pg": "8.23.1" },
+  "devDependencies": { "@types/pg": "8.23.1", "tsx": "4.23.16", "typescript": "6.0.2" }
+}

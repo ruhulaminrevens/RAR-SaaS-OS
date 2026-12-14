@@ -1,11 +1,11 @@
 -- S002 real PostgreSQL spike. Synthetic data only. Not the production ledger.
--- Run as a superuser/admin connection; creates two roles:
+-- Run as a superuser/admin connection (run.mjs sets a random password for the app role); creates two roles:
 --   rar_spike_owner : owns tables, runs migrations (never used by the app)
 --   rar_spike_app   : app runtime role, NOT owner, NOBYPASSRLS
 DROP SCHEMA IF EXISTS spike CASCADE;
 DO $$BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='rar_spike_owner') THEN CREATE ROLE rar_spike_owner NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='rar_spike_app') THEN CREATE ROLE rar_spike_app LOGIN PASSWORD 'rar_spike_app_dev_only'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='rar_spike_app') THEN CREATE ROLE rar_spike_app LOGIN; END IF;
 END$$;
 ALTER ROLE rar_spike_app NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
 CREATE SCHEMA spike AUTHORIZATION rar_spike_owner;
