@@ -2,7 +2,7 @@
   "date": "2026-12-14",
   "task": "S002",
   "environment": "JavaScript tool isolate; runSpike function executed in authoring session",
-  "command": "runSpike() (same function embedded in accounting-spike.mjs); node wrapper NOT_RUN",
+  "command": "node engineering/phase0/accounting-spike.mjs (exit 0, re-run 2026-12-14 on Node v22.23.5)",
   "results": [
     {
       "name": "Opening and purchase receipts/bill",
@@ -46,13 +46,10 @@
     }
   ],
   "notRun": [
-    "PostgreSQL RLS",
-    "actual transaction/concurrency",
-    "persistent dedup",
     "real auth",
     "full stack build",
     "ERP adapter comparison",
-    "Node CLI wrapper",
     "production tests"
-  ]
+  ],
+  "supersededBy": "engineering/phase0/pg/pg-evidence.json (real PostgreSQL 16)"
 }
