@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { readFileSync } from 'node:fs';
 import { hashPassword } from './password.ts';
+import { applyChartTemplate, createFiscalYear } from './charts.ts';
 
 const TEMPLATES = (JSON.parse(readFileSync(new URL('../../../spec/business-templates.json', import.meta.url), 'utf8')) as { templates: { id: string; modules: string[] }[] }).templates;
 
@@ -21,7 +22,8 @@ export const SEED = {
   roles: [
     { code: 'owner', name: 'Owner', privileged: true, permissions: ['*'] },
     { code: 'admin', name: 'Administrator', privileged: true, permissions: ['command-center.*', 'organization.*', 'access.*', 'addons.*', 'documents.*'] },
-    { code: 'accountant', name: 'Accountant', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'accounting.*', 'treasury.*', 'invoicing.*', 'reports.*'] },
+    { code: 'accountant', name: 'Accountant', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'command-center.approvals-inbox.read', 'accounting.*', 'treasury.*', 'invoicing.*', 'reports.*', 'organization.parties.read', 'organization.cost-centers.*', 'catalog.products.read', 'catalog.services.read', 'catalog.tax-categories.read'] },
+    { code: 'catalog_manager', name: 'Catalog manager', privileged: false, permissions: ['command-center.executive-overview.read', 'catalog.*', 'organization.parties.*'] },
     { code: 'viewer', name: 'Viewer', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.personal-workspace.read'] },
   ],
   users: [
@@ -35,6 +37,9 @@ export const SEED = {
     { email: 'retail@demo.example', name: 'Retail Owner', grants: [
       { tenant: 'sample-retail', companies: ['SRC'], role: 'owner' },
     ] },
+    { email: 'accountant@demo.example', name: 'Demo Accountant', grants: [
+      { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'accountant' },
+    ] },
     { email: 'admin@demo.example', name: 'Demo Admin', grants: [
       { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'admin' },
     ] },
@@ -43,6 +48,7 @@ export const SEED = {
   approvalPolicies: [
     { kind: 'access.invitation', approver: 'access.invitations.approve', required: 1 },
     { kind: 'access.role-grant', approver: 'access.roles.approve', required: 1 },
+    { kind: 'ledger.journal-post', approver: 'accounting.journal-vouchers.approve', required: 1 },
   ],
 } as const;
 
@@ -107,6 +113,7 @@ export async function seed(adminUrl: string, password: string): Promise<void> {
             [tenant.id, m.id, roleIds.get(g.role)]);
         }
       }
+      for (const [code, id] of companyIds) await seedBusiness(c, tenant.id, code, id);
     }
     await c.query('COMMIT');
   } catch (e) {
@@ -115,4 +122,72 @@ export async function seed(adminUrl: string, password: string): Promise<void> {
   } finally {
     await c.end();
   }
+}
+
+/**
+ * S200/S210 synthetic master data and accounting setup per company: units, categories, brands,
+ * products, parties, tax codes, a price list, chart of accounts, fiscal year FY2026-27, cost centers.
+ * Idempotent: skipped for a company that already has accounts.
+ */
+async function seedBusiness(c: pg.Client, tenantId: string, companyCode: string, companyId: string) {
+  if ((await c.query('SELECT 1 FROM app.accounts WHERE tenant_id = $1 AND company_id = $2 LIMIT 1', [tenantId, companyId])).rowCount) return;
+  const id = async (sql: string, params: unknown[]) => (await c.query<{ id: string }>(sql, params)).rows[0]!.id;
+  // tenant-level master (once per tenant)
+  const uom = async (code: string, name: string, dim: string, dec: number) => id(
+    `INSERT INTO app.uoms (tenant_id, code, name, dimension, decimals) VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [tenantId, code, name, dim, dec]);
+  const pcs = await uom('PCS', 'Piece', 'count', 0);
+  const ctn = await uom('CTN', 'Carton', 'count', 0);
+  const kg = await uom('KG', 'Kilogram', 'weight', 3);
+  const g = await uom('G', 'Gram', 'weight', 0);
+  await uom('L', 'Litre', 'volume', 3);
+  await uom('ML', 'Millilitre', 'volume', 0);
+  await uom('HR', 'Hour', 'time', 2);
+  await c.query(`INSERT INTO app.uom_conversions (tenant_id, from_uom_id, to_uom_id, factor) VALUES ($1,$2,$3,1000) ON CONFLICT DO NOTHING`, [tenantId, kg, g]);
+  const cat = await id(`INSERT INTO app.product_categories (tenant_id, code, name) VALUES ($1,'FRAG','Fragrances')
+    ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [tenantId]);
+  const brand = await id(`INSERT INTO app.brands (tenant_id, code, name) VALUES ($1,'NOVA','Nova Labs (synthetic)')
+    ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [tenantId]);
+  const product = async (code: string, name: string, kind: string, base: string, track: boolean) => {
+    const pid = await id(`INSERT INTO app.products (tenant_id, code, name, kind, category_id, brand_id, base_uom_id, track_inventory)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+      [tenantId, code, name, kind, kind === 'goods' ? cat : null, kind === 'goods' ? brand : null, base, track]);
+    await c.query(`INSERT INTO app.product_variants (tenant_id, product_id, sku, name, is_default) VALUES ($1,$2,$3,$4,true) ON CONFLICT DO NOTHING`, [tenantId, pid, code, name]);
+    return pid;
+  };
+  const edp = await product('P-1001', 'Sample Eau de Parfum 100 ml', 'goods', pcs, true);
+  await product('P-1002', 'Sample Body Spray 150 ml', 'goods', pcs, true);
+  await product('S-2001', 'Gift wrapping service', 'service', pcs, false);
+  await c.query(`INSERT INTO app.uom_conversions (tenant_id, product_id, from_uom_id, to_uom_id, factor) VALUES ($1,$2,$3,$4,12) ON CONFLICT DO NOTHING`, [tenantId, edp, ctn, pcs]);
+  const party = async (code: string, name: string, cust: boolean, supp: boolean) => id(
+    `INSERT INTO app.parties (tenant_id, code, name, is_customer, is_supplier) VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [tenantId, code, name, cust, supp]);
+  const cust = await party('C-0001', 'Alpha Traders (synthetic)', true, false);
+  const supp = await party('V-0001', 'Beta Imports (synthetic)', false, true);
+
+  // company-level setup
+  await applyChartTemplate(c, tenantId, companyId, 'bd-trading');
+  await createFiscalYear(c, tenantId, companyId, 2026, 7);
+  const acc = async (code: string) => id('SELECT id FROM app.accounts WHERE tenant_id = $1 AND company_id = $2 AND code = $3', [tenantId, companyId, code]);
+  await c.query(`INSERT INTO app.party_companies (tenant_id, company_id, party_id, receivable_account_id, credit_limit, payment_terms_days) VALUES ($1,$2,$3,$4,500000,30)`,
+    [tenantId, companyId, cust, await acc('1130')]);
+  await c.query(`INSERT INTO app.party_companies (tenant_id, company_id, party_id, payable_account_id, payment_terms_days) VALUES ($1,$2,$3,$4,45)`,
+    [tenantId, companyId, supp, await acc('2110')]);
+  for (const [code, name] of [['HQ', 'Head office'], ['SALES', 'Sales team']]) {
+    await c.query('INSERT INTO app.cost_centers (tenant_id, company_id, code, name) VALUES ($1,$2,$3,$4)', [tenantId, companyId, code, name]);
+  }
+  const vat = await id(`INSERT INTO app.tax_codes (tenant_id, company_id, code, name, tax_kind) VALUES ($1,$2,'VAT15','VAT 15%','vat') RETURNING id`, [tenantId, companyId]);
+  await c.query(`INSERT INTO app.tax_rates (tenant_id, company_id, tax_code_id, rate_percent, effective_from) VALUES ($1,$2,$3,15,'2019-07-01')`, [tenantId, companyId, vat]);
+  await c.query(`INSERT INTO app.tax_codes (tenant_id, company_id, code, name, tax_kind) VALUES ($1,$2,'EXEMPT','Exempt','exempt')`, [tenantId, companyId]);
+  await c.query(`INSERT INTO app.product_companies (tenant_id, company_id, product_id, sales_tax_code_id, purchase_tax_code_id, income_account_id, inventory_account_id, cogs_account_id)
+    SELECT $1, $2, p.id, $3, $3, $4, $5, $6 FROM app.products p WHERE p.tenant_id = $1 AND p.kind = 'goods'`,
+    [tenantId, companyId, vat, await acc('4100'), await acc('1140'), await acc('5100')]);
+  const pl = await id(`INSERT INTO app.price_lists (tenant_id, company_id, code, name, list_type, currency) VALUES ($1,$2,'RETAIL','Retail price list','sales','BDT') RETURNING id`, [tenantId, companyId]);
+  await c.query(`INSERT INTO app.price_list_items (tenant_id, company_id, price_list_id, variant_id, uom_id, min_qty, unit_price, valid_from)
+    SELECT $1, $2, $3, v.id, $4, 1, 2450.00, '2026-07-01' FROM app.product_variants v WHERE v.tenant_id = $1 AND v.sku = 'P-1001'`, [tenantId, companyId, pl, pcs]);
+  if (companyCode === 'DDL') {
+    await c.query('UPDATE app.companies SET journal_approval_threshold = 100000 WHERE id = $1', [companyId]);
+    await c.query(`INSERT INTO app.exchange_rates (tenant_id, company_id, currency, rate_date, rate, source) VALUES ($1,$2,'USD','2026-07-01',120.5,'synthetic')`, [tenantId, companyId]);
+  }
+  void g;
 }

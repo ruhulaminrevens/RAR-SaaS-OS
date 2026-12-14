@@ -4,6 +4,7 @@ import pg from 'pg';
 
 export { seed, SEED } from './seed.ts';
 export { hashPassword, verifyPassword, DUMMY_HASH } from './password.ts';
+export { applyChartTemplate, createFiscalYear, CHART_TEMPLATES, type ChartTemplate } from './charts.ts';
 
 const migrationsDir = fileURLToPath(new URL('../migrations/', import.meta.url));
 

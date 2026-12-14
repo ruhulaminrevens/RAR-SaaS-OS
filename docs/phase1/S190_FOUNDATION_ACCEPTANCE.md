@@ -1,7 +1,8 @@
 # S190 — Foundation acceptance (Phase 1, gates G01 + G02)
 
-Status: **PASS for the applicable P1 foundation scope, pending owner review.** Accounting (S210) and
-Inventory (S220+) must not start until the owner reviews this report and merges PR #2 → #3 → #4.
+Status: **ACCEPTED by the owner on 2026-12-14 for the applicable P1 foundation scope** (PR #2 → #3 → #4
+merged, main `30d07d0`, CI green). The NOT_RUN items below remain open and are still required for
+production acceptance. Phase 2 was authorized for S200 and S210 only.
 
 | Item | Value |
 |---|---|

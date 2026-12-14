@@ -177,3 +177,23 @@ kbd { font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padd
   .table.stack-sm td:empty { display: none; }
   .table.stack-sm select { max-width: 100%; }
 }
+
+/* S200/S210 business screens */
+.num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
+.toolbar label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.toolbar input, .toolbar select { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r1); background: var(--bg); min-height: 40px; color: var(--text); }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; font-size: 14px; }
+.table tbody tr.clickable { cursor: pointer; }
+.table tbody tr.clickable:hover, .table tbody tr[aria-selected="true"] { background: var(--primary-soft); }
+.table tfoot td { font-weight: 700; border-top: 2px solid var(--border); }
+.lines input, .lines select { width: 100%; min-width: 0; padding: 6px 8px; min-height: 36px; }
+.lines td { padding: 4px; vertical-align: top; }
+.ok { color: var(--primary); font-weight: 600; }
+.bad { color: var(--danger); font-weight: 600; }
+.form-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 12px; align-items: end; }
+.form-cols label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
+.badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
+details.panel summary { cursor: pointer; font-weight: 600; }
+.three { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+@media (max-width: 640px) { .lines { font-size: 13px; } }

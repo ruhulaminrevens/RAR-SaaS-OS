@@ -51,6 +51,28 @@ export const IMPLEMENTED_ROUTES = new Set([
   '/access/access-review',
   '/addons/module-catalog',
   '/documents/media-library',
+  // S200 business master data
+  '/organization/parties',
+  '/organization/cost-centers',
+  '/catalog/products',
+  '/catalog/services',
+  '/catalog/categories',
+  '/catalog/brands',
+  '/catalog/variants',
+  '/catalog/sku-and-barcodes',
+  '/catalog/units-and-conversions',
+  '/catalog/tax-categories',
+  '/catalog/price-lists',
+  '/catalog/import',
+  // S210 accounting core
+  '/accounting/chart-of-accounts',
+  '/accounting/fiscal-periods',
+  '/accounting/journal-vouchers',
+  '/accounting/opening-balances',
+  '/accounting/general-ledger',
+  '/accounting/trial-balance',
+  '/accounting/exchange-rates',
+  '/accounting/closing',
 ]);
 
 export interface NavModule { id: string; name: string; route: string; phase: string; items: (CatalogLeaf & { available: boolean })[] }

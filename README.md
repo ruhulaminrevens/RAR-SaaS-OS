@@ -2,7 +2,7 @@
 
 AI-Powered Universal Business Operating System. One Platform. Multiple Companies. All Business Operations.
 
-**Status:** specification 1.0 approved by PR #1. Phase 1 foundation (S100–S190) built and accepted on its branch, awaiting owner review: login with MFA, multi-company workspaces with company-level isolation, invitations, maker-checker approvals, audit chain, jobs/outbox, settings, templates, modules, search and notifications. Not a software release; nothing deployed. Run it locally: [docs/phase1/S100_FOUNDATION.md](docs/phase1/S100_FOUNDATION.md). Acceptance evidence: [docs/phase1/S190_FOUNDATION_ACCEPTANCE.md](docs/phase1/S190_FOUNDATION_ACCEPTANCE.md).
+**Status:** specification 1.0 approved by PR #1. Phase 1 foundation (S100–S190) merged and accepted by the owner: login with MFA, multi-company workspaces with company-level isolation, invitations, maker-checker approvals, audit chain, jobs/outbox, settings, templates, modules, search and notifications. Not a software release; nothing deployed. Run it locally: [docs/phase1/S100_FOUNDATION.md](docs/phase1/S100_FOUNDATION.md). Acceptance evidence: [docs/phase1/S190_FOUNDATION_ACCEPTANCE.md](docs/phase1/S190_FOUNDATION_ACCEPTANCE.md). Phase 2 in review: S200 business master data and S210 accounting core ([report](docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md)).
 
 - [Master Blueprint & Engineering Specification](docs/MASTER_BLUEPRINT.md) — approved authoritative product baseline.
 - [Module & submenu catalog](docs/MODULE_CATALOG.md) / [machine-readable manifest](spec/module-catalog.json)

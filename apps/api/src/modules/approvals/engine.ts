@@ -5,14 +5,17 @@ import type { FastifyRequest } from 'fastify';
 import type { Core } from '../../core/core.ts';
 import { canonical, sha256 } from '../../lib/crypto.ts';
 import { can, type Grant } from '../../lib/permissions.ts';
-import { deniedWithAudit, domain } from '../../lib/problem.ts';
+import { Problem, deniedWithAudit, domain, fromDb } from '../../lib/problem.ts';
 
 export interface ApprovalInput { kind: string; target: string; summary: string; payload: Record<string, unknown> }
 export type Executor = (c: pg.PoolClient, payload: Record<string, unknown>, request: { id: string; requestedBy: string }) => Promise<void>;
 
+/** Undo hook for a request that will never execute (rejected, expired, or refused by the business rules). */
+export type Release = (c: pg.PoolClient, payload: Record<string, unknown>, request: { id: string; requestedBy: string; reason: string }) => Promise<void>;
 const executors = new Map<string, Executor>();
-/** Modules register what happens when a request of their kind is approved. */
-export function registerExecutor(kind: string, fn: Executor) { executors.set(kind, fn); }
+const releases = new Map<string, Release>();
+/** Modules register what happens when a request of their kind is approved, and optionally how to release it otherwise. */
+export function registerExecutor(kind: string, fn: Executor, release?: Release) { executors.set(kind, fn); if (release) releases.set(kind, release); }
 export const hasExecutor = (kind: string) => executors.has(kind);
 
 /** Members of the current company who hold `permission` (excluding `except`). */
@@ -51,8 +54,8 @@ export async function createApproval(core: Core, c: pg.PoolClient, req: FastifyR
 
 /** Records a decision. Self-approval, closed and expired requests are refused by the database. */
 export async function decide(core: Core, c: pg.PoolClient, req: FastifyRequest, grants: Grant[], id: string, decision: 'approve' | 'reject', comment: string | null) {
-  const r = (await c.query<{ kind: string; summary: string; requested_by: string; approver_permission: string; required_approvals: number; approvals_count: number; state: string; expires_at: Date }>(
-    'SELECT kind, summary, requested_by, approver_permission, required_approvals, approvals_count, state, expires_at FROM approval_requests WHERE id = $1 FOR UPDATE', [id])).rows[0];
+  const r = (await c.query<{ kind: string; summary: string; requested_by: string; approver_permission: string; required_approvals: number; approvals_count: number; state: string; expires_at: Date; payload: Record<string, unknown> }>(
+    'SELECT kind, summary, requested_by, approver_permission, required_approvals, approvals_count, state, expires_at, payload FROM approval_requests WHERE id = $1 FOR UPDATE', [id])).rows[0];
   if (!r) return null;
   if (!can(grants, r.approver_permission)) {
     throw deniedWithAudit('approval.decide', `approval:${id}`, 'You do not hold the approval permission for this request');
@@ -66,6 +69,7 @@ export async function decide(core: Core, c: pg.PoolClient, req: FastifyRequest, 
   if (decision === 'reject') {
     state = 'rejected';
     await c.query("UPDATE approval_requests SET state = 'rejected', decided_at = now() WHERE id = $1", [id]);
+    await releases.get(r.kind)?.(c, r.payload, { id, requestedBy: r.requested_by, reason: 'rejected' });
     await core.notify(c, r.requested_by, { kind: 'approval.rejected', title: 'Request rejected', body: r.summary, link: '/command-center/approvals-inbox' });
   } else {
     const count = r.approvals_count + 1;
@@ -89,7 +93,21 @@ export async function executeApproved(core: Core, c: pg.PoolClient, requestId: s
   }
   const fn = executors.get(r.kind);
   if (!fn) throw new Error(`no executor for ${r.kind}`);
-  await fn(c, r.payload, { id: requestId, requestedBy: r.requested_by });
+  // A business-rule refusal (closed period, archived account, ...) is final: mark the request failed,
+  // release the held work and tell the requester. Infrastructure errors still throw, so the job retries.
+  await c.query('SAVEPOINT approval_execute');
+  try {
+    await fn(c, r.payload, { id: requestId, requestedBy: r.requested_by });
+  } catch (e) {
+    const p = e instanceof Problem ? e : fromDb(e);
+    if (!p) throw e;
+    await c.query('ROLLBACK TO SAVEPOINT approval_execute');
+    await c.query("UPDATE approval_requests SET state = 'failed' WHERE id = $1", [requestId]);
+    await releases.get(r.kind)?.(c, r.payload, { id: requestId, requestedBy: r.requested_by, reason: p.code });
+    await core.notify(c, r.requested_by, { kind: 'approval.failed', title: 'Approved request could not be applied', body: `${r.summary}: ${p.message}`, link: '/command-center/approvals-inbox' });
+    await core.audit(c, null, 'approval.execute', `approval:${requestId}`, { kind: r.kind, reason: p.code, detail: p.detail ?? null }, 'failure');
+    return;
+  }
   await c.query("UPDATE approval_requests SET state = 'executed' WHERE id = $1", [requestId]);
   await core.notify(c, r.requested_by, { kind: 'approval.executed', title: 'Request approved and applied', body: r.summary, link: '/command-center/approvals-inbox' });
   await core.audit(c, null, 'approval.execute', `approval:${requestId}`, { kind: r.kind });

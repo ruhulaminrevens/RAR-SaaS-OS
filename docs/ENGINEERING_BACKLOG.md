@@ -60,3 +60,6 @@ Read AGENTS, approved blueprint, checkpoint and framework pinned revision. Claim
 
 ## Status 2026-12-14
 S001/S002 REVIEW (PR #2). S100 REVIEW (PR #3). S110, S120, S130, S140 and S190 REVIEW (PR #4, stacked). Foundation acceptance evidence: `docs/phase1/S190_FOUNDATION_ACCEPTANCE.md`. Phase 2 (S200 onward, including Accounting S210 and Inventory) starts only after the owner merges the chain and approves S190. Machine-readable status: `spec/task-catalog.json`.
+
+## Status 2026-12-14 (Phase 2 start)
+PR #2, #3 and #4 merged on owner authorization; main = `30d07d0`, CI green. **S190 ACCEPTED** by the owner for the applicable Phase 1 scope; its NOT_RUN items stay open for production acceptance. Owner authorized Phase 2 for S200 and S210 only. S200 and S210 are REVIEW on branch `ai/S200-S210-master-data-accounting` (evidence: `docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md`, ADR-003, ADR-004). S220 and later remain PLANNED; S220 builds on the contracts in that report.

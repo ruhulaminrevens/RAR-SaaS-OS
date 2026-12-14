@@ -20,7 +20,8 @@ describe('database roles and RLS', () => {
 
   it('every tenant table has RLS enabled and forced; global tables have no app grants', async () => {
     const r = await admin.query("SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relnamespace = 'app'::regnamespace AND relkind = 'r' ORDER BY relname");
-    const global = ['sessions', 'rate_limits', 'password_resets', 'mail_outbox', 'audit_chain_heads'];
+    // currencies (S210) is global reference data: rar_app may only read it
+    const global = ['sessions', 'rate_limits', 'password_resets', 'mail_outbox', 'audit_chain_heads', 'currencies'];
     for (const t of r.rows) {
       if (global.includes(t.relname)) continue;
       expect([t.relname, t.relrowsecurity, t.relforcerowsecurity]).toEqual([t.relname, true, true]);
@@ -175,7 +176,7 @@ describe('navigation and dashboard', () => {
     const body = (await s.get('/api/v1/dashboards/executive-overview/metrics')).json();
     const m = Object.fromEntries(body.metrics.map((x: { key: string; value: number }) => [x.key, x.value]));
     expect(body.company.code).toBe('DDL');
-    expect(m).toMatchObject({ companies: 2, branches: 2, members: 3 });
+    expect(m).toMatchObject({ companies: 2, branches: 2, members: 4 });
     expect(body.recent.every((r: { actor: string }) => typeof r.actor === 'string')).toBe(true);
     await s.post('/api/v1/session/context', { tenantId: ids['sample-retail'], companyId: ids.SRC });
     const retail = (await s.get('/api/v1/dashboards/executive-overview/metrics')).json();

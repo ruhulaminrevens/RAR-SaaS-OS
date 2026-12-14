@@ -1,0 +1,129 @@
+{
+  "suite": "S190 + S200/S210 browser regression",
+  "at": "2026-12-14T18:48:08.368Z",
+  "browser": "chromium chromium",
+  "passed": 24,
+  "failed": 0,
+  "results": [
+    {
+      "name": "login, choose company, dashboard",
+      "status": "PASS",
+      "ms": 511
+    },
+    {
+      "name": "wrong password shows an error and no session",
+      "status": "PASS",
+      "ms": 275
+    },
+    {
+      "name": "command palette (Ctrl+K) finds and opens a page",
+      "status": "PASS",
+      "ms": 256
+    },
+    {
+      "name": "company settings save with optimistic locking",
+      "status": "PASS",
+      "ms": 251
+    },
+    {
+      "name": "module catalog refuses a module with missing dependencies",
+      "status": "PASS",
+      "ms": 155
+    },
+    {
+      "name": "multi-tab: switching company in one tab pauses the other",
+      "status": "PASS",
+      "ms": 366
+    },
+    {
+      "name": "invite a viewer; the new person registers from the link",
+      "status": "PASS",
+      "ms": 1058
+    },
+    {
+      "name": "maker-checker: privileged invite waits for a second admin and runs after approval",
+      "status": "PASS",
+      "ms": 1884
+    },
+    {
+      "name": "S200: create a customer, find it, set up company credit terms and see its history",
+      "status": "PASS",
+      "ms": 525
+    },
+    {
+      "name": "S200: create a product, add a barcode with check digit validation and find it by scanning",
+      "status": "PASS",
+      "ms": 662
+    },
+    {
+      "name": "S200: import preview flags bad rows and nothing is written",
+      "status": "PASS",
+      "ms": 296
+    },
+    {
+      "name": "S210: journal editor shows exact totals, refuses an unbalanced post, then posts with a voucher number",
+      "status": "PASS",
+      "ms": 699
+    },
+    {
+      "name": "S210: posted journal is reversed, and the trial balance stays balanced",
+      "status": "PASS",
+      "ms": 473
+    },
+    {
+      "name": "S210 maker-checker: a large journal waits for an independent approver, then posts",
+      "status": "PASS",
+      "ms": 18719
+    },
+    {
+      "name": "S210: closing a period blocks posting into it; reopening needs a reason",
+      "status": "PASS",
+      "ms": 700
+    },
+    {
+      "name": "turn on MFA, then sign-in asks for the code",
+      "status": "PASS",
+      "ms": 1206
+    },
+    {
+      "name": "forgot password: reset link works once and old sessions end",
+      "status": "PASS",
+      "ms": 676
+    },
+    {
+      "name": "notifications bell and alerts page",
+      "status": "PASS",
+      "ms": 179
+    },
+    {
+      "name": "access review verifies the audit chain",
+      "status": "PASS",
+      "ms": 129
+    },
+    {
+      "name": "layout desktop light: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 9515
+    },
+    {
+      "name": "layout mobile light: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 8861
+    },
+    {
+      "name": "layout desktop dark: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 9575
+    },
+    {
+      "name": "layout mobile dark: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 8934
+    },
+    {
+      "name": "no unexpected console errors",
+      "status": "PASS",
+      "ms": 0
+    }
+  ]
+}
