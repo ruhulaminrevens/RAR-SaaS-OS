@@ -25,11 +25,16 @@ const roleUrl = (u: string) => { const x = new URL(adminUrl); x.username = u; x.
 
 const results: { name: string; status: 'PASS' | 'FAIL'; ms: number; error?: string }[] = [];
 const consoleErrors: string[] = [];
+/** Pages to capture when a step fails, so the failure screenshot is part of the evidence. */
+const failShots: { page: Page; label: string }[] = [];
 
 async function step(name: string, fn: () => Promise<void>) {
   const t = Date.now();
   try { await fn(); results.push({ name, status: 'PASS', ms: Date.now() - t }); console.log(`PASS ${name}`); }
-  catch (e) { results.push({ name, status: 'FAIL', ms: Date.now() - t, error: String(e).slice(0, 500) }); console.log(`FAIL ${name}\n  ${e}`); }
+  catch (e) { results.push({ name, status: 'FAIL', ms: Date.now() - t, error: String(e).slice(0, 500) }); console.log(`FAIL ${name}\n  ${e}`);
+    const slug = name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60);
+    for (const f of failShots) await f.page.screenshot({ path: join(out, `fail-${slug}-${f.label}.png`), fullPage: true }).catch(() => {});
+  }
 }
 function ok(cond: unknown, msg: string) { if (!cond) throw new Error(msg); }
 
@@ -77,6 +82,7 @@ async function main() {
   const browser = await chromium.launch();
   try {
     const { ctx: ownerCtx, page: owner } = await newPage(browser, { viewport: { width: 1440, height: 900 } });
+    failShots.push({ page: owner, label: 'owner' });
 
     await step('login, choose company, dashboard', async () => {
       await signIn(owner, 'owner@demo.example');
@@ -191,6 +197,151 @@ async function main() {
       throw new Error('approval not executed by the worker');
     });
 
+    // ---- S200 business master data -------------------------------------------------------------
+    await step('S200: create a customer, find it, set up company credit terms and see its history', async () => {
+      await owner.goto('/organization/parties');
+      await owner.getByRole('button', { name: 'New party' }).click();
+      await owner.getByLabel('Code').fill('C-0900');
+      await owner.getByLabel('Name', { exact: true }).fill('Browser Test Traders');
+      await owner.getByLabel('Phone').fill('01711000000');
+      await owner.getByRole('button', { name: 'Create' }).click();
+      await owner.getByRole('heading', { name: 'C-0900 · Browser Test Traders' }).waitFor();
+      await owner.getByLabel('Search parties').fill('browser test');
+      await owner.getByRole('cell', { name: 'C-0900' }).waitFor();
+      await owner.getByRole('button', { name: 'Set up in this company' }).click();
+      await owner.getByLabel('Credit limit').fill('150000.50');
+      await owner.getByLabel('Payment terms (days)').fill('30');
+      await owner.getByLabel('Receivable account').selectOption({ label: '1130 Trade receivables' });
+      await owner.getByRole('button', { name: 'Save settings' }).click();
+      await owner.getByText('Company settings saved.').waitFor();
+      await owner.getByText('150000.5000').waitFor();
+      await owner.getByText('History').click();
+      await owner.getByText('party.company-settings').waitFor();
+      await owner.screenshot({ path: join(out, 's200-parties.png') });
+    });
+
+    await step('S200: create a product, add a barcode with check digit validation and find it by scanning', async () => {
+      await owner.goto('/catalog/products');
+      await owner.getByRole('button', { name: 'New product' }).click();
+      await owner.getByLabel('Code (also the default SKU)').fill('P-0900');
+      await owner.getByLabel('Name', { exact: true }).fill('Browser Test Mist 50 ml');
+      await owner.getByLabel('Base unit').selectOption({ label: 'PCS · Piece' });
+      await owner.getByLabel('Category').selectOption({ label: 'FRAG · Fragrances' });
+      await owner.getByRole('button', { name: 'Create' }).click();
+      await owner.getByRole('heading', { name: 'P-0900 · Browser Test Mist 50 ml' }).waitFor();
+      await owner.getByLabel('Barcode for P-0900').fill('5901234123458');
+      await owner.getByRole('button', { name: 'Add', exact: true }).click();
+      await owner.getByRole('alert').filter({ hasText: /check digit|EAN13/ }).waitFor();
+      await owner.getByLabel('Barcode for P-0900').fill('5901234123457');
+      await owner.getByRole('button', { name: 'Add', exact: true }).click();
+      await owner.getByText('5901234123457 EAN13').waitFor();
+      await owner.goto('/catalog/sku-and-barcodes');
+      await owner.getByLabel('Barcode or SKU').fill('5901234123457');
+      await owner.getByRole('button', { name: 'Look up' }).click();
+      await owner.getByText('Matched by barcode').waitFor();
+    });
+
+    await step('S200: import preview flags bad rows and nothing is written', async () => {
+      await owner.goto('/catalog/import');
+      await owner.getByLabel('CSV content').fill('code,name,customer,supplier\nC-0901,Import Good,yes,no\nbad code,Import Bad,maybe,no');
+      await owner.getByRole('button', { name: 'Preview' }).click();
+      await owner.getByText('1 with errors').waitFor();
+      ok(await owner.getByRole('button', { name: 'Apply import' }).isDisabled(), 'apply should be disabled with errors');
+      await owner.getByLabel('CSV content').fill('code,name,customer,supplier\nC-0901,Import Good,yes,no');
+      await owner.getByRole('button', { name: 'Preview' }).click();
+      await owner.getByText('0 with errors').waitFor();
+      await owner.getByRole('button', { name: 'Apply import' }).click();
+      await owner.getByText('1 records imported.').waitFor();
+    });
+
+    // ---- S210 accounting core ---------------------------------------------------------------------
+    await step('S210: journal editor shows exact totals, refuses an unbalanced post, then posts with a voucher number', async () => {
+      await owner.goto('/accounting/journal-vouchers/new');
+      await owner.getByLabel('Narration').fill('Browser test capital injection');
+      await owner.getByLabel('Line 1 account').selectOption({ label: '1110 Cash in hand' });
+      await owner.getByLabel('Line 1 debit').fill('0.10');
+      await owner.getByRole('button', { name: 'Add line' }).click();
+      await owner.getByLabel('Line 3 account').selectOption({ label: '1110 Cash in hand' });
+      await owner.getByLabel('Line 3 debit').fill('0.20');
+      await owner.getByLabel('Line 2 account').selectOption({ label: '3100 Share capital' });
+      await owner.getByLabel('Line 2 credit').fill('0.31');
+      await owner.getByText(/Out of balance by 0.01/).waitFor();
+      await owner.getByRole('button', { name: 'Save and post' }).click();
+      await owner.getByTestId('journal-state').filter({ hasText: 'Draft' }).waitFor();
+      await owner.getByRole('alert').filter({ hasText: /debit must equal total credit/i }).waitFor();
+      await owner.getByRole('button', { name: 'Edit draft' }).click();
+      await owner.getByLabel('Line 2 credit').fill('0.30');
+      await owner.getByText('Balanced', { exact: true }).waitFor();
+      ok((await owner.getByTestId('total-debit').textContent()) === '0.30', 'exact debit total');
+      await owner.getByRole('button', { name: 'Save and post' }).click();
+      await owner.getByTestId('journal-state').filter({ hasText: 'Posted' }).waitFor();
+      await owner.getByRole('heading', { name: /^JV-FY2026-27-\d{6}$/ }).waitFor();
+      await owner.screenshot({ path: join(out, 's210-journal-posted.png') });
+    });
+
+    await step('S210: posted journal is reversed, and the trial balance stays balanced', async () => {
+      await owner.getByLabel('Reason').fill('Browser test reversal');
+      await owner.getByRole('button', { name: 'Reverse', exact: true }).click();
+      await owner.getByRole('heading', { name: /^RV-FY2026-27-\d{6}$/ }).waitFor();
+      await owner.goto('/accounting/trial-balance');
+      await owner.getByTestId('tb-status').filter({ hasText: 'Balanced' }).waitFor();
+      await owner.goto('/accounting/general-ledger');
+      await owner.getByLabel('Account').selectOption({ label: '1110 Cash in hand' });
+      await owner.getByTestId('gl-closing').waitFor();
+      await owner.screenshot({ path: join(out, 's210-general-ledger.png') });
+    });
+
+    await step('S210 maker-checker: a large journal waits for an independent approver, then posts', async () => {
+      const { ctx, page } = await newPage(browser);
+      await signIn(page, 'accountant@demo.example');
+      await pick(page, 'DDL');
+      await page.goto('/accounting/journal-vouchers/new');
+      await page.getByLabel('Narration').fill('Browser test bank transfer');
+      await page.getByLabel('Line 1 account').selectOption({ label: '1120 Bank - operating account' });
+      await page.getByLabel('Line 1 debit').fill('250000');
+      await page.getByLabel('Line 2 account').selectOption({ label: '3100 Share capital' });
+      await page.getByLabel('Line 2 credit').fill('250000');
+      await page.getByRole('button', { name: 'Save and post' }).click();
+      await page.getByTestId('journal-state').filter({ hasText: 'Awaiting approval' }).waitFor();
+      const url = page.url();
+      await page.goto('/command-center/approvals-inbox');
+      await page.getByText('Waiting for another approver.').first().waitFor();
+      await owner.goto('/command-center/approvals-inbox');
+      await owner.getByRole('heading', { name: /Browser test bank transfer/ }).waitFor();
+      await owner.locator('li', { hasText: 'Browser test bank transfer' }).getByRole('button', { name: 'Approve' }).click();
+      for (let i = 0; i < 50; i++) {
+        await page.goto(url);
+        if (await page.getByTestId('journal-state').filter({ hasText: 'Posted' }).count()) break;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      await page.getByTestId('journal-state').filter({ hasText: 'Posted' }).waitFor({ timeout: 2000 });
+      await page.getByText(/posted by Demo Owner/).waitFor();
+      await ctx.close();
+    });
+
+    await step('S210: closing a period blocks posting into it; reopening needs a reason', async () => {
+      await owner.goto('/accounting/closing');
+      await owner.getByText('All checks pass').waitFor();
+      const row = owner.getByRole('row').filter({ hasText: '2026-12-01' });
+      await row.getByRole('button', { name: 'Close' }).click();
+      await owner.getByText('Period 6 closed.').waitFor();
+      await owner.goto('/accounting/journal-vouchers/new');
+      await owner.getByLabel('Date').fill('2026-12-10');
+      await owner.getByLabel('Narration').fill('Into a closed period');
+      await owner.getByLabel('Line 1 account').selectOption({ label: '6200 Rent' });
+      await owner.getByLabel('Line 1 debit').fill('100');
+      await owner.getByLabel('Line 2 account').selectOption({ label: '1110 Cash in hand' });
+      await owner.getByLabel('Line 2 credit').fill('100');
+      await owner.getByRole('button', { name: 'Save and post' }).click();
+      await owner.getByRole('alert').filter({ hasText: /period for this date is closed/ }).waitFor();
+      await owner.goto('/accounting/closing');
+      const closed = owner.getByRole('row').filter({ hasText: '2026-12-01' });
+      await closed.getByLabel('Reason to reopen period 6').fill('Browser test reopen');
+      await closed.getByRole('button', { name: 'Reopen' }).click();
+      await owner.getByText('Period 6 reopened.').waitFor();
+      await owner.screenshot({ path: join(out, 's210-closing.png') });
+    });
+
     await step('turn on MFA, then sign-in asks for the code', async () => {
       const { ctx, page } = await newPage(browser);
       await signIn(page, 'retail@demo.example');
@@ -255,7 +406,8 @@ async function main() {
           const { ctx, page } = await newPage(browser, { viewport, colorScheme: scheme });
           await signIn(page, 'owner@demo.example');
           await pick(page, 'DDL');
-          for (const path of ['/command-center/executive-overview', '/organization/legal-entities', '/access/users', '/command-center/approvals-inbox', '/addons/module-catalog', '/account']) {
+          for (const path of ['/command-center/executive-overview', '/organization/legal-entities', '/access/users', '/command-center/approvals-inbox', '/addons/module-catalog', '/account',
+            '/organization/parties', '/catalog/products', '/catalog/price-lists', '/accounting/chart-of-accounts', '/accounting/journal-vouchers', '/accounting/journal-vouchers/new', '/accounting/trial-balance', '/accounting/closing']) {
             await page.goto(path);
             await page.locator('main h1').first().waitFor();
             await page.waitForLoadState('networkidle');
@@ -280,7 +432,7 @@ async function main() {
   }
 
   const failed = results.filter((r) => r.status === 'FAIL');
-  const summary = { suite: 'S190 browser regression', at: new Date().toISOString(), browser: `chromium ${chromium.name()}`, passed: results.length - failed.length, failed: failed.length, results };
+  const summary = { suite: 'S190 + S200/S210 browser regression', at: new Date().toISOString(), browser: `chromium ${chromium.name()}`, passed: results.length - failed.length, failed: failed.length, results };
   writeFileSync(join(out, 'results.json'), JSON.stringify(summary, null, 2));
   writeFileSync(join(out, 'server.log'), serverLog);
   console.log(`\n${summary.passed}/${results.length} passed`);
