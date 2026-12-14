@@ -1,0 +1,16 @@
+// Event handlers run by the job engine (topic "x" arrives as job kind "event:x").
+import type { Core } from '../core/core.ts';
+import { registerJob } from './jobs/engine.ts';
+import { executeApproved } from './approvals/engine.ts';
+
+export function registerEventHandlers(core: Core) {
+  registerJob('event:approval.approved', (c, job) => executeApproved(core, c, String(job.payload.requestId)));
+  registerJob('event:invitation.accepted', async (c, job) => {
+    const r = await c.query<{ invited_by: string; email: string }>(
+      `SELECT invited_by, email FROM invitations WHERE accepted_by = $1 ORDER BY accepted_at DESC LIMIT 1`, [job.payload.userId]);
+    const inv = r.rows[0];
+    if (inv) await core.notify(c, inv.invited_by, { kind: 'invitation.accepted', title: 'Invitation accepted', body: `${inv.email} joined`, link: '/access/users' });
+  });
+  // Informational topics: nothing to do yet, but they must not dead-letter.
+  for (const t of ['company.settings.updated', 'company.template.applied', 'module.enabled', 'module.disabled']) registerJob(`event:${t}`, async () => {});
+}

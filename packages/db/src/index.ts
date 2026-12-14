@@ -11,13 +11,14 @@ const migrationsDir = fileURLToPath(new URL('../migrations/', import.meta.url));
  * Apply bootstrap roles and pending migrations. Each migration runs in its own
  * transaction as rar_owner, so rar_owner (never the app role) owns every object.
  */
-export async function migrate(adminUrl: string, appPassword: string, log: (m: string) => void = console.log): Promise<string[]> {
+export async function migrate(adminUrl: string, appPassword: string, log: (m: string) => void = console.log, workerPassword: string = appPassword): Promise<string[]> {
   const client = new pg.Client({ connectionString: adminUrl });
   await client.connect();
   const applied: string[] = [];
   try {
     await client.query(await readFile(migrationsDir + 'bootstrap.sql', 'utf8'));
     await client.query(`ALTER ROLE rar_app PASSWORD ${client.escapeLiteral(appPassword)}`);
+    await client.query(`ALTER ROLE rar_worker PASSWORD ${client.escapeLiteral(workerPassword)}`);
     await client.query('CREATE TABLE IF NOT EXISTS public.rar_schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
     const done = new Set((await client.query<{ name: string }>('SELECT name FROM public.rar_schema_migrations')).rows.map((r) => r.name));
     const files = (await readdir(migrationsDir)).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();

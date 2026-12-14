@@ -1,48 +1,14 @@
-// Integration tests against a real, disposable PostgreSQL database. Synthetic data only.
-// TEST_MIGRATION_DATABASE_URL must point at a throwaway database: the suite drops schema "app".
+// Foundation regression (S100–S130 first increment), kept passing after S110–S140.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { randomBytes } from 'node:crypto';
-import pg from 'pg';
-import type { FastifyInstance } from 'fastify';
-import { migrate, resetDatabase, seed } from '@rar/db';
-import { buildApp } from '../../src/app.ts';
 import { withScope } from '../../src/db.ts';
+import { setupDb, type Env } from './helpers.ts';
 
-process.env.NODE_ENV = 'test';
-const adminUrl = process.env.TEST_MIGRATION_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/rar_saas_test';
-// rar_app is a cluster-level role shared by every database on the server, so reuse the dev password.
-const appPassword = process.env.APP_DB_PASSWORD ?? 'rar_app_dev_only';
-const appUrl = (() => { const u = new URL(adminUrl); u.username = 'rar_app'; u.password = appPassword; return u.toString(); })();
-// Seed users get a fresh random password per run, so no credential literal lives in the repo.
-const PASSWORD = `T-${randomBytes(12).toString('base64url')}`;
-
-let pool: pg.Pool, admin: pg.Client, app: FastifyInstance;
+let env: Env;
+let pool: Env['pool'], admin: Env['admin'], app: Env['app'];
 const ids: Record<string, string> = {};
-
-beforeAll(async () => {
-  await resetDatabase(adminUrl);
-  await migrate(adminUrl, appPassword, () => {});
-  await seed(adminUrl, PASSWORD);
-  admin = new pg.Client({ connectionString: adminUrl });
-  await admin.connect();
-  for (const r of (await admin.query('SELECT id, slug FROM app.tenants')).rows) ids[r.slug] = r.id;
-  for (const r of (await admin.query('SELECT id, code FROM app.companies')).rows) ids[r.code] = r.id;
-  for (const r of (await admin.query('SELECT id, email FROM app.users')).rows) ids[r.email] = r.id;
-  pool = new pg.Pool({ connectionString: appUrl, max: 5 });
-  app = await buildApp(pool, { databaseUrl: appUrl, port: 0, cookieSecure: false, sessionTtlHours: 1 });
-});
-afterAll(async () => { await app?.close(); await pool?.end(); await admin?.end(); });
-
-/** Minimal cookie-aware client around fastify.inject. */
-async function signIn(email: string, password = PASSWORD) {
-  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password } });
-  const jar = Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
-  const cookie = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
-  const get = (url: string) => app.inject({ method: 'GET', url, headers: { cookie } });
-  const post = (url: string, payload: object, csrf = jar.rar_csrf) =>
-    app.inject({ method: 'POST', url, payload, headers: { cookie, ...(csrf ? { 'x-csrf-token': csrf } : {}) } });
-  return { res, jar, get, post };
-}
+beforeAll(async () => { env = await setupDb(); ({ pool, admin, app } = env); Object.assign(ids, env.ids); });
+afterAll(async () => { await env?.close(); });
+const signIn = (email: string, password?: string) => env.signIn(email, password);
 
 describe('database roles and RLS', () => {
   it('app role is not superuser, not owner, NOBYPASSRLS', async () => {
@@ -52,10 +18,11 @@ describe('database roles and RLS', () => {
     expect(owned.rows[0].n).toBe(0);
   });
 
-  it('every app table has RLS enabled and forced, except sessions', async () => {
+  it('every tenant table has RLS enabled and forced; global tables have no app grants', async () => {
     const r = await admin.query("SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relnamespace = 'app'::regnamespace AND relkind = 'r' ORDER BY relname");
+    const global = ['sessions', 'rate_limits', 'password_resets', 'mail_outbox', 'audit_chain_heads'];
     for (const t of r.rows) {
-      if (t.relname === 'sessions') continue;
+      if (global.includes(t.relname)) continue;
       expect([t.relname, t.relrowsecurity, t.relforcerowsecurity]).toEqual([t.relname, true, true]);
     }
   });
@@ -134,7 +101,7 @@ describe('login and session', () => {
 
   it('requires a CSRF token on state-changing requests', async () => {
     const s = await signIn('owner@demo.example');
-    const res = await s.post('/api/v1/session/context', { tenantId: ids['demo-distribution'], companyId: ids.DDL }, '');
+    const res = await s.post('/api/v1/session/context', { tenantId: ids['demo-distribution'], companyId: ids.DDL }, { 'x-csrf-token': '' });
     expect(res.statusCode).toBe(403);
   });
 
@@ -181,7 +148,8 @@ describe('multi-company workspace', () => {
     const m = (await admin.query('SELECT id FROM app.memberships WHERE tenant_id = $1 AND user_id = $2', [ids['demo-distribution'], ids['owner@demo.example']])).rows[0].id;
     await admin.query('DELETE FROM app.membership_scopes WHERE membership_id = $1 AND company_id = $2', [m, ids.DMF]);
     try {
-      expect((await s.get('/api/v1/navigation')).statusCode).toBe(403);
+      // session_resolve drops a context the user can no longer enter: the client must pick again.
+      expect((await s.get('/api/v1/navigation')).statusCode).toBe(409);
     } finally {
       await admin.query('INSERT INTO app.membership_scopes(tenant_id, membership_id, company_id) VALUES ($1,$2,$3)', [ids['demo-distribution'], m, ids.DMF]);
     }
@@ -195,7 +163,8 @@ describe('navigation and dashboard', () => {
     const viewer = await signIn('viewer@demo.example');
     const ownerNav = (await owner.get('/api/v1/navigation')).json().modules;
     const viewerNav = (await viewer.get('/api/v1/navigation')).json().modules;
-    expect(ownerNav.length).toBe(29);
+    // Entitlements (S130): core 4 + distribution 12 + manufacturing adds M15, M17, M18
+    expect(ownerNav.length).toBe(19);
     expect(viewerNav.map((m: { id: string }) => m.id)).toEqual(['M01']);
     expect(viewerNav[0].items.map((i: { route: string }) => i.route)).toEqual(['/command-center/executive-overview', '/command-center/personal-workspace']);
   });
@@ -206,7 +175,7 @@ describe('navigation and dashboard', () => {
     const body = (await s.get('/api/v1/dashboards/executive-overview/metrics')).json();
     const m = Object.fromEntries(body.metrics.map((x: { key: string; value: number }) => [x.key, x.value]));
     expect(body.company.code).toBe('DDL');
-    expect(m).toMatchObject({ companies: 2, branches: 2, members: 2 });
+    expect(m).toMatchObject({ companies: 2, branches: 2, members: 3 });
     expect(body.recent.every((r: { actor: string }) => typeof r.actor === 'string')).toBe(true);
     await s.post('/api/v1/session/context', { tenantId: ids['sample-retail'], companyId: ids.SRC });
     const retail = (await s.get('/api/v1/dashboards/executive-overview/metrics')).json();

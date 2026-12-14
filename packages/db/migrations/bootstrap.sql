@@ -3,14 +3,17 @@
 --   rar_owner : owns every schema object; used only by migrations (NOLOGIN, assumed via SET ROLE)
 --   rar_app   : runtime API role; LOGIN, NOBYPASSRLS, minimum table grants
 --   rar_auth  : NOLOGIN, BYPASSRLS; owns narrow SECURITY DEFINER identity/session/audit functions
+--   rar_worker: job worker login; may only call jobs_claim / jobs_finish / outbox_relay
 --   rar_jobs  : NOLOGIN, BYPASSRLS; owns job-queue claim/complete and outbox relay functions
 DO $$BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rar_owner') THEN CREATE ROLE rar_owner NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rar_auth') THEN CREATE ROLE rar_auth NOLOGIN BYPASSRLS; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rar_jobs') THEN CREATE ROLE rar_jobs NOLOGIN BYPASSRLS; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rar_app') THEN CREATE ROLE rar_app LOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rar_worker') THEN CREATE ROLE rar_worker LOGIN; END IF;
 END$$;
 ALTER ROLE rar_app NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+ALTER ROLE rar_worker NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
 GRANT rar_auth TO rar_owner;
 GRANT rar_jobs TO rar_owner;
 DO $$BEGIN EXECUTE format('GRANT CREATE ON DATABASE %I TO rar_owner', current_database()); END$$;

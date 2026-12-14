@@ -27,7 +27,7 @@ ALTER TABLE sessions
 -- selected company; tenant-wide rows only to the tenant.
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION in_company(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS
-$$ SELECT p_company IS NOT DISTINCT FROM current_company() AND current_company() IS NOT NULL $$;
+$$ SELECT p_company IS NOT DISTINCT FROM app.current_company() AND app.current_company() IS NOT NULL $$;
 
 -- Companies: the current company, plus companies the current user is scoped to (for the switcher).
 DROP POLICY tenant_scope ON companies;
