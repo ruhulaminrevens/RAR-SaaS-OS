@@ -3,7 +3,7 @@
 - Default branch: main
 - Purpose / users: AI-powered multi-company business operating system (ERP, WorkSuite, commerce, manufacturing, AI). Users: platform admins, tenant owners, company staff. See docs/MASTER_BLUEPRINT.md.
 - Scope / exclusions: approved scope = docs/MODULE_CATALOG.md (30 modules, 311 leaves) and docs/ENGINEERING_BACKLOG.md (49 tasks). No unapproved integration into NABIAD/SUNMARK; no production writes, paid services or releases.
-- Stack / environments: proposed ADR-001 — TypeScript monorepo, Node API, React UI, PostgreSQL 16 with RLS. Local development only; no hosted environment yet.
+- Stack / environments: ADR-001 ACCEPTED 2026-12-14 — Fastify 5 + TypeScript + plain SQL (`pg`) API, React 19 + Vite web, PostgreSQL 16 with RLS, server-side sessions, SQL migrations, modular monolith. Local development and CI only; no hosted environment yet.
 - Existing rules / build / tests: AGENTS.md product rules; `npm test` / `npm run test:db` once S100 lands.
 - Critical data / compatibility / security: tenant isolation (RLS), integer minor-unit money, immutable audit, synthetic fixtures only, no secrets in repo.
 - Release / deployment policy and approval owner: Ruhul (repository owner) authorizes every merge and deploy separately.

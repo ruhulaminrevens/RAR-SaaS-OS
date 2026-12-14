@@ -33,8 +33,8 @@ Seed users (dev only, password `ChangeMe-Dev-Only-1`): `owner@demo.example` (2 t
 | Browser walk-through (headless Chrome 1440px + 390px) | login → company picker → dashboard → switch to another tenant's company → planned page → mobile drawer; only console error is the expected 401 from the pre-login session check |
 | CI on GitHub | NOT_RUN until the PR runs |
 
-## Decisions taken in this increment (proposed, see ADR-001 amendment)
-- Fastify + plain SQL instead of NestJS + ORM.
+## Decisions taken in this increment (ADR-001 accepted 2026-12-14)
+- Fastify + plain SQL instead of NestJS + ORM (accepted by owner).
 - Server sessions in PostgreSQL instead of JWT: revocation is immediate and nothing sensitive sits in the browser.
 - `sessions` is the only table without RLS: it is read before a tenant is known; it holds only hashes and is never exposed by the API.
 - `rar_auth` (NOLOGIN, BYPASSRLS, SELECT-only) owns the two pre-tenant lookup functions so tables can keep FORCE RLS.
