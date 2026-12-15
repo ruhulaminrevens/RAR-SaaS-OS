@@ -235,6 +235,8 @@ describe('least-privilege database roles', () => {
       stock_cost_layers: 'SELECT', stock_cost_allocations: 'SELECT', stock_reservations: 'SELECT',
       stock_adjustments: 'DELETE,INSERT,SELECT', stock_adjustment_lines: 'DELETE,INSERT,SELECT',
       stock_transfers: 'DELETE,INSERT,SELECT', stock_transfer_lines: 'DELETE,INSERT,SELECT',
+      // S230 business postings: written only by business_post / business_posting_reverse (rar_stock)
+      business_postings: 'SELECT', business_posting_lines: 'SELECT',
     });
   });
 

@@ -12,3 +12,6 @@ Owner merged PR #2 → #3 → #4 (main `30d07d0`, CI green) and accepted S190 fo
 
 ## Update 2026-12-15 (S220)
 Owner merged PR #5 (main `da48acf`, CI green) and authorized S220. Branch `ai/S220-inventory-engine`: migration 0008 (`rar_stock` engine role; warehouses, movements, FIFO layers, weighted average, reservations, adjustments, transfers, reconciliation), inventory API and screens, storekeeper role. typecheck 0, unit 18/18, PostgreSQL 131/131, browser 28/28, npm audit 0; RAR scan NOT_RUN. ADR-005 proposed with the PR. Not merged, not deployed, no production database, no paid service. Next: owner reviews the PR; S230/S290 only after merge and authorization.
+
+## Update 2026-12-15 (S230)
+Owner merged PR #6 (main `012e556`, CI green) and authorized S230. Branch `ai/S230-posting-fixtures`: migration 0009 (business posting engine: one stock + journal booking per source, replay by fingerprint, returns at original cost, reversal), `apps/api/src/modules/posting/engine.ts`, reference fixture `spec/fixtures/s230-reference-scenario.json` reconciling exactly to `docs/BUSINESS_WORKFLOWS.md`, GRNI account 2150. typecheck 0, unit 18/18, PostgreSQL 143/143, browser 28/28, npm audit 0; RAR scan NOT_RUN. ADR-006 proposed. Not merged, not deployed. Next: owner reviews the PR; S290 only after merge and authorization.

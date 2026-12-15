@@ -121,4 +121,15 @@ const LEDGER_ERRORS: [string, number, string][] = [
   ['RESERVATION_EXPIRY_PAST', 422, 'The expiry must be in the future'],
   ['RESERVATION_NOT_FOUND', 404, 'Reservation not found'],
   ['RESERVATION_NOT_ACTIVE', 409, 'This reservation is no longer active'],
+  // S230 business postings
+  ['POSTING_SOURCE_CONFLICT', 409, 'This source document was already posted with different content'],
+  ['POSTING_NOT_FOUND', 404, 'Posting not found'],
+  ['POSTING_ALREADY_REVERSED', 409, 'This posting is already reversed'],
+  ['POSTING_HAS_RETURNS', 409, 'Reverse the returns against this posting first'],
+  ['POSTING_LINES_INVALID', 400, 'The posting lines are invalid'],
+  ['POSTING_OFFSET_ACCOUNT_INVALID', 422, 'The offset account must be an active, non-inventory account of this company'],
+  ['POSTING_UNIT_COST_REQUIRED', 400, 'A receipt needs a unit cost'],
+  ['POSTING_RETURN_INVALID', 422, 'A return must name a live issue line of the same item'],
+  ['POSTING_RETURN_EXCEEDS_ISSUE', 422, 'More would be returned than was issued'],
+  ['POSTING_JOURNAL_INVALID', 422, 'The journal does not belong to this posting'],
 ];

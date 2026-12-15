@@ -144,7 +144,8 @@
         "S220"
       ],
       "acceptance": "Fixture reconciles exact amounts and replay",
-      "status": "PLANNED"
+      "status": "REVIEW",
+      "evidence": "docs/phase2/S230_POSTING_FIXTURES.md"
     },
     {
       "id": "S290",
