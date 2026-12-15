@@ -197,3 +197,9 @@ kbd { font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padd
 details.panel summary { cursor: pointer; font-weight: 600; }
 .three { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 @media (max-width: 640px) { .lines { font-size: 13px; } }
+
+/* S220 inventory */
+.item-picker { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+.table.lines input { width: 100%; min-width: 80px; }
+.panel select { max-width: 100%; min-width: 0; }
+.table td.ws-code { white-space: nowrap; }

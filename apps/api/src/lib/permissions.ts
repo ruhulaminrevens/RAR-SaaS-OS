@@ -73,6 +73,14 @@ export const IMPLEMENTED_ROUTES = new Set([
   '/accounting/trial-balance',
   '/accounting/exchange-rates',
   '/accounting/closing',
+  // S220 inventory engine
+  '/inventory/warehouses',
+  '/inventory/stock-ledger',
+  '/inventory/availability',
+  '/inventory/reservations',
+  '/inventory/transfers',
+  '/inventory/adjustments',
+  '/inventory/valuation',
 ]);
 
 export interface NavModule { id: string; name: string; route: string; phase: string; items: (CatalogLeaf & { available: boolean })[] }

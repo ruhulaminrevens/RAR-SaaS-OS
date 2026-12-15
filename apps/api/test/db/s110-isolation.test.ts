@@ -229,6 +229,12 @@ describe('least-privilege database roles', () => {
       cost_centers: 'INSERT,SELECT', dimension_types: 'INSERT,SELECT', dimension_values: 'INSERT,SELECT', fiscal_years: 'INSERT,SELECT',
       periods: 'INSERT,SELECT', voucher_series: 'SELECT', journals: 'DELETE,INSERT,SELECT', journal_lines: 'DELETE,INSERT,SELECT',
       journal_line_dimensions: 'DELETE,INSERT,SELECT',
+      // S220 inventory: the stock ledger, layers, balances and reservations are engine-only (rar_stock);
+      // DELETE on stock documents is limited to drafts by stock_doc_guard / stock_line_guard
+      warehouses: 'INSERT,SELECT', inventory_settings: 'INSERT,SELECT', stock_balances: 'SELECT', stock_movements: 'SELECT',
+      stock_cost_layers: 'SELECT', stock_cost_allocations: 'SELECT', stock_reservations: 'SELECT',
+      stock_adjustments: 'DELETE,INSERT,SELECT', stock_adjustment_lines: 'DELETE,INSERT,SELECT',
+      stock_transfers: 'DELETE,INSERT,SELECT', stock_transfer_lines: 'DELETE,INSERT,SELECT',
     });
   });
 

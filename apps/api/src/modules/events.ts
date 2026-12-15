@@ -3,9 +3,11 @@ import type { Core } from '../core/core.ts';
 import { registerJob } from './jobs/engine.ts';
 import { executeApproved } from './approvals/engine.ts';
 import { registerLedgerExecutor } from './ledger/engine.ts';
+import { registerInventoryExecutor } from './inventory/engine.ts';
 
 export function registerEventHandlers(core: Core) {
   registerLedgerExecutor(core);
+  registerInventoryExecutor(core);
   registerJob('event:approval.approved', (c, job) => executeApproved(core, c, String(job.payload.requestId)));
   registerJob('event:invitation.accepted', async (c, job) => {
     const r = await c.query<{ invited_by: string; email: string }>(
@@ -15,5 +17,7 @@ export function registerEventHandlers(core: Core) {
   });
   // Informational topics: nothing to do yet, but they must not dead-letter.
   for (const t of ['company.settings.updated', 'company.template.applied', 'module.enabled', 'module.disabled',
-    'ledger.journal.posted', 'ledger.journal.reversed', 'ledger.period.closed', 'ledger.period.reopened']) registerJob(`event:${t}`, async () => {});
+    'ledger.journal.posted', 'ledger.journal.reversed', 'ledger.period.closed', 'ledger.period.reopened',
+    'inventory.adjustment.posted', 'inventory.adjustment.reversed', 'inventory.reserved', 'inventory.released',
+    'inventory.transfer.dispatched', 'inventory.transfer.received']) registerJob(`event:${t}`, async () => {});
 }

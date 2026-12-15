@@ -35,6 +35,7 @@
         { "code": "4200", "name": "Other income", "group": "4000" },
         { "code": "4900", "name": "Exchange differences and rounding", "group": "4000", "system": "fx_rounding" },
         { "code": "5100", "name": "Cost of goods sold", "group": "5000" },
+        { "code": "5200", "name": "Inventory adjustments and shrinkage", "group": "5000" },
         { "code": "6100", "name": "Salaries and wages", "group": "6000", "costCenter": true },
         { "code": "6200", "name": "Rent", "group": "6000" },
         { "code": "6300", "name": "Utilities", "group": "6000" },

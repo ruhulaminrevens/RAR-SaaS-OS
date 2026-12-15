@@ -393,6 +393,9 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
   app.post('/api/v1/accounting/journals/:id/actions/reverse', async (req) => core.inWorkspace(req, async (w) => {
     w.require('accounting.journal-vouchers.reverse');
     const id = idParam(req);
+    // S220: a stock document's journal is reversed together with its stock movements, in Inventory
+    const src = (await w.c.query<{ source_type: string }>('SELECT source_type FROM journals WHERE id = $1', [id])).rows[0];
+    if (src?.source_type === 'inventory') throw domain('engine_journal', 'Journals created by another module are corrected in that module', 'Reverse the stock document in Inventory');
     const r = await reverse(w, id, body(req));
     await core.audit(w.c, req, 'journal.reverse', `journal:${id}`, r);
     await core.audit(w.c, req, 'journal.post', `journal:${r.reversalId}`, { voucherNo: r.voucherNo, reversalOf: id });
