@@ -151,6 +151,28 @@ async function invariants() {
       (SELECT coalesce(sum(value), 0)::text FROM app.stock_balances WHERE company_id = $1) AS stock_value`, [company]).then((r) => r.rows[0]);
 }
 
+describe('S290 regression: FIFO reversal across layers of the same age', () => {
+  it('reverses an issue that consumed a layer and its re-created twin (found by the random run in CI)', async () => {
+    const a = env.admin;
+    const pcs = (await a.query("SELECT id FROM app.uoms WHERE tenant_id = $1 AND code = 'PCS'", [tenant])).rows[0].id;
+    const p = (await a.query(`INSERT INTO app.products (tenant_id, code, name, kind, base_uom_id, track_inventory) VALUES ($1, 'INV-TWIN', 'INV-TWIN', 'goods', $2, true) RETURNING id`, [tenant, pcs])).rows[0].id;
+    const v = (await a.query(`INSERT INTO app.product_variants (tenant_id, product_id, sku, name, is_default) VALUES ($1, $2, 'INV-TWIN', 'INV-TWIN', true) RETURNING id`, [tenant, p])).rows[0].id;
+    await a.query(`INSERT INTO app.product_companies (tenant_id, company_id, product_id, valuation_method, inventory_account_id) VALUES ($1, $2, $3, 'fifo', $4)`, [tenant, company, p, acc['1140']]);
+    const ev = (ref: string, quantity: string, extra: Raw = {}) => withScope(env.pool, scope(), (c) => postBusinessEvent(core, c, null, parseEvent({
+      sourceType: 'twin_test', sourceRef: ref, date: '2026-12-02', voucherType: 'IV', narration: 'FIFO twin layers',
+      stock: [{ warehouseId: wh[0], variantId: v, quantity, offsetAccountId: acc['5100'], ...extra }] })));
+    const rev = (id: string) => withScope(env.pool, scope(), (c) => reverseBusinessPosting(core, c, null, id, '2026-12-03', 'Twin layer test'));
+    await ev('IN', '10', { unitCost: '10.333333' });          // layer L: 10 @ 103.33
+    const i1 = await ev('OUT-1', '-4');                       // takes 4 from L
+    await rev(i1.postingId);                                  // re-creates a 4-unit layer with L's age (same date and seq)
+    const i2 = await ev('OUT-2', '-10');                      // takes 6 from L and 4 from its twin
+    await rev(i2.postingId);                                  // used to fail: duplicate (movement, layer_date, seq)
+    const bal = (await a.query('SELECT trim_scale(on_hand)::text AS q, value::text AS v FROM app.stock_balances WHERE warehouse_id = $1 AND variant_id = $2', [wh[0], v])).rows[0];
+    expect(bal).toEqual({ q: '10', v: '103.3300' });
+    await invariants();
+  });
+});
+
 describe('S290 engine invariants under concurrent random load', () => {
   it(`${WORKERS} parallel workers x ${EVENTS_PER_WORKER} events keep every invariant`, async () => {
     await Promise.all(Array.from({ length: WORKERS }, (_, n) => worker(n)));

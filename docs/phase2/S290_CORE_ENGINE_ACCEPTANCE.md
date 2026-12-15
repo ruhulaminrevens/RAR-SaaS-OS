@@ -8,7 +8,7 @@ released by this report. The owner authorized S290 on 2026-12-15 (10:04 Asia/Dha
 | Date | 2026-12-15 |
 | Scope | S200 master data, S210 ledger, S220 inventory, S230 business posting engine (PR #5, #6, #7, all merged) |
 | Base | `main` @ `80f351b` (CI `build-test` success) |
-| Branch | `ai/S290-core-engine-acceptance` (adds the S290 invariant test and this report only) |
+| Branch | `ai/S290-core-engine-acceptance` (S290 invariant tests, one engine fix in migration 0010, this report) |
 | Environment | Linux container, Node 22.23.5, PostgreSQL 16.15, Chromium via Playwright 1.63.0 |
 | Data | Synthetic seed (2 tenants, 3 companies) + test-created fixture companies FXT and INV; passwords generated per run |
 | Framework | RAR AI Project OS v3.0.0 @ `459ac1809e8e`, profile node, risk critical |
@@ -19,7 +19,7 @@ released by this report. The owner authorized S290 on 2026-12-15 (10:04 Asia/Dha
 |---|---|---|---|
 | Typecheck | `npm run typecheck` | 0 | all workspaces |
 | Unit | `npm test` | 0 | 18/18 |
-| PostgreSQL integration | `npm run test:db` | 0 | **145/145** in 9 files: foundation 24, S110 18, S120 16, S130/S140 16, S200 11, S210 26, S220 20, S230 12, S290 2 |
+| PostgreSQL integration | `npm run test:db` | 0 | **146/146** in 9 files: foundation 24, S110 18, S120 16, S130/S140 16, S200 11, S210 26, S220 20, S230 12, S290 3 |
 | Build | `npm run build` | 0 | web bundle built |
 | Browser regression | `npm run test:e2e` | 0 | **28/28**, [results](evidence/s290-browser-results.json) |
 | Dependency scan | `npm audit` | 0 | 0 vulnerabilities |
@@ -37,6 +37,15 @@ After the run, and again after replaying all 209 events in parallel (every one a
 - trial balance difference 0; no negative balance or negative running balance in any movement
 - receivable subledger (party lines) = receivable control account
 - every posting's stock value = its journal's inventory movement
+
+## Defect found by this acceptance run and fixed
+**FIFO reversal across layers of the same age failed** (`duplicate`, 409). In CI the random run reversed an
+issue that had consumed both a cost layer and the layer re-created by an earlier reversal of the same receipt
+(same `layer_date` and `seq`); `stock_in_mirror` tried to insert two layers with the same key and the whole
+posting was refused. Nothing was booked wrongly (the transaction rolled back), but a valid reversal or transfer
+receipt could be refused. Fixed in `packages/db/migrations/0010_s290_fifo_mirror_fix.sql`: allocations of the
+same age are merged into one layer (same quantity, value and age). Deterministic regression test "reverses an
+issue that consumed a layer and its re-created twin" fails without the fix (`Already exists`) and passes with it.
 
 ## G03 Accounting — criteria and evidence
 | Criterion | Result | Evidence |
