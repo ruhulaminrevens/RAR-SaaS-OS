@@ -19,5 +19,5 @@ export function registerEventHandlers(core: Core) {
   for (const t of ['company.settings.updated', 'company.template.applied', 'module.enabled', 'module.disabled',
     'ledger.journal.posted', 'ledger.journal.reversed', 'ledger.period.closed', 'ledger.period.reopened',
     'inventory.adjustment.posted', 'inventory.adjustment.reversed', 'inventory.reserved', 'inventory.released',
-    'inventory.transfer.dispatched', 'inventory.transfer.received']) registerJob(`event:${t}`, async () => {});
+    'inventory.transfer.dispatched', 'inventory.transfer.received', 'posting.booked', 'posting.reversed']) registerJob(`event:${t}`, async () => {});
 }

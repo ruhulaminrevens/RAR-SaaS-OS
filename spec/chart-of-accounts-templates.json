@@ -28,6 +28,7 @@
         { "code": "2120", "name": "Output VAT payable", "group": "2100", "control": "tax" },
         { "code": "2130", "name": "Accrued expenses", "group": "2100" },
         { "code": "2140", "name": "Withholding tax payable", "group": "2100" },
+        { "code": "2150", "name": "Goods received not invoiced", "group": "2100" },
         { "code": "3100", "name": "Share capital", "group": "3000" },
         { "code": "3200", "name": "Retained earnings", "group": "3000", "system": "retained_earnings" },
         { "code": "3300", "name": "Opening balance equity", "group": "3000", "system": "opening_balance_equity" },

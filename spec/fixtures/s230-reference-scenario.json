@@ -1,0 +1,47 @@
+{
+  "id": "s230-reference-scenario",
+  "description": "Reference synthetic acceptance scenario from docs/BUSINESS_WORKFLOWS.md: one company, BDT, no tax (test-only), weighted average. Synthetic data only. Amounts are exact strings in the base currency; balances are debit minus credit.",
+  "source": "docs/BUSINESS_WORKFLOWS.md#reference-synthetic-acceptance-scenario",
+  "company": { "code": "FXT", "legalName": "Fixture Trading Ltd (synthetic)", "chartTemplate": "bd-trading", "fiscalYearStart": [2026, 7] },
+  "item": { "code": "FX-100", "name": "Fixture item (synthetic)", "valuation": "weighted_average" },
+  "warehouse": "MAIN",
+  "parties": { "customer": "C-0001", "supplier": "V-0001" },
+  "classes": {
+    "assets": ["1110", "1120", "1130", "1140", "1150", "1160", "1210"],
+    "liabilities": ["2110", "2120", "2130", "2140", "2150"],
+    "equity": ["3100", "3200", "3300"],
+    "income": ["4100", "4200", "4900"],
+    "expenses": ["5100", "5200", "6100", "6200", "6300", "6400", "6500"]
+  },
+  "events": [
+    { "sourceType": "capital_contribution", "sourceRef": "CAP-0001", "date": "2026-12-01", "voucherType": "JV", "narration": "Opening cash from owners",
+      "finance": [ { "account": "1110", "debit": "10000.00" }, { "account": "3100", "credit": "10000.00" } ] },
+    { "sourceType": "purchase_grn", "sourceRef": "GRN-0001", "date": "2026-12-02", "voucherType": "IV", "narration": "Goods received: 100 units at 50",
+      "stock": [ { "quantity": "100", "unitCost": "50", "offset": "2150" } ] },
+    { "sourceType": "purchase_bill", "sourceRef": "BILL-0001", "date": "2026-12-03", "voucherType": "PI", "narration": "Supplier bill matched to GRN-0001",
+      "finance": [ { "account": "2150", "debit": "5000.00" }, { "account": "2110", "party": "supplier", "credit": "5000.00" } ] },
+    { "sourceType": "sales_shipment", "sourceRef": "SHP-0001", "date": "2026-12-04", "voucherType": "IV", "narration": "Delivered 20 units",
+      "stock": [ { "quantity": "-20", "offset": "5100" } ] },
+    { "sourceType": "sales_invoice", "sourceRef": "INV-0001", "date": "2026-12-04", "voucherType": "SI", "narration": "Invoice 20 units at 80",
+      "finance": [ { "account": "1130", "party": "customer", "debit": "1600.00" }, { "account": "4100", "credit": "1600.00" } ] },
+    { "sourceType": "customer_receipt", "sourceRef": "RC-0001", "date": "2026-12-05", "voucherType": "RC", "narration": "Collection from customer",
+      "finance": [ { "account": "1110", "debit": "1000.00" }, { "account": "1130", "party": "customer", "credit": "1000.00" } ] },
+    { "sourceType": "supplier_payment", "sourceRef": "PM-0001", "date": "2026-12-06", "voucherType": "PM", "narration": "Payment to supplier",
+      "finance": [ { "account": "2110", "party": "supplier", "debit": "2000.00" }, { "account": "1110", "credit": "2000.00" } ] }
+  ],
+  "expected": {
+    "balances": { "1110": "9000.00", "1130": "600.00", "1140": "4000.00", "2110": "-3000.00", "2150": "0.00", "3100": "-10000.00", "4100": "-1600.00", "5100": "1000.00" },
+    "stock": { "onHand": "80", "value": "4000.00" },
+    "profit": "600.00", "assets": "13600.00", "liabilitiesPlusEquity": "13600.00"
+  },
+  "return": {
+    "event": { "sourceType": "sales_return", "sourceRef": "RET-0001", "date": "2026-12-07", "voucherType": "SI", "narration": "Return of 2 accepted units from the unpaid portion",
+      "stock": [ { "quantity": "2", "returns": "SHP-0001#1", "offset": "5100" } ],
+      "finance": [ { "account": "4100", "debit": "160.00" }, { "account": "1130", "party": "customer", "credit": "160.00" } ] },
+    "expected": {
+      "balances": { "1110": "9000.00", "1130": "440.00", "1140": "4100.00", "2110": "-3000.00", "2150": "0.00", "3100": "-10000.00", "4100": "-1440.00", "5100": "900.00" },
+      "stock": { "onHand": "82", "value": "4100.00" },
+      "profit": "540.00", "assets": "13540.00", "liabilitiesPlusEquity": "13540.00"
+    }
+  }
+}
