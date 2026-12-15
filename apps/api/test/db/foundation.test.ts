@@ -176,7 +176,7 @@ describe('navigation and dashboard', () => {
     const body = (await s.get('/api/v1/dashboards/executive-overview/metrics')).json();
     const m = Object.fromEntries(body.metrics.map((x: { key: string; value: number }) => [x.key, x.value]));
     expect(body.company.code).toBe('DDL');
-    expect(m).toMatchObject({ companies: 2, branches: 2, members: 4 });
+    expect(m).toMatchObject({ companies: 2, branches: 2, members: 5 });   // incl. the S220 storekeeper
     expect(body.recent.every((r: { actor: string }) => typeof r.actor === 'string')).toBe(true);
     await s.post('/api/v1/session/context', { tenantId: ids['sample-retail'], companyId: ids.SRC });
     const retail = (await s.get('/api/v1/dashboards/executive-overview/metrics')).json();

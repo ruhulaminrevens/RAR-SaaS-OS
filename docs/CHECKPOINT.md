@@ -9,3 +9,6 @@ ADR-001 ACCEPTED by owner: Fastify 5 + TypeScript + plain SQL + PostgreSQL (hist
 
 ## Update 2026-12-14 (S200/S210)
 Owner merged PR #2 → #3 → #4 (main `30d07d0`, CI green) and accepted S190 for the applicable P1 scope. Phase 2 authorized for S200 and S210. Branch `ai/S200-S210-master-data-accounting`: migrations 0006 (master data) and 0007 (accounting core, `rar_ledger` engine role), APIs, screens and tests. Code revision `0d7f87d`: typecheck 0, unit 18/18, PostgreSQL 111/111, browser 24/24, npm audit 0, RAR scan high 0. ADR-003 and ADR-004 proposed with the PR. Not merged, not deployed, no production database, no paid service. Next: owner reviews the PR; S220 inventory only after merge and authorization.
+
+## Update 2026-12-15 (S220)
+Owner merged PR #5 (main `da48acf`, CI green) and authorized S220. Branch `ai/S220-inventory-engine`: migration 0008 (`rar_stock` engine role; warehouses, movements, FIFO layers, weighted average, reservations, adjustments, transfers, reconciliation), inventory API and screens, storekeeper role. typecheck 0, unit 18/18, PostgreSQL 131/131, browser 28/28, npm audit 0; RAR scan NOT_RUN. ADR-005 proposed with the PR. Not merged, not deployed, no production database, no paid service. Next: owner reviews the PR; S230/S290 only after merge and authorization.

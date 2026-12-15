@@ -133,7 +133,8 @@
         "S210"
       ],
       "acceptance": "Valuation/negative stock/concurrency tests",
-      "status": "PLANNED"
+      "status": "REVIEW",
+      "evidence": "docs/phase2/S220_INVENTORY.md"
     },
     {
       "id": "S230",

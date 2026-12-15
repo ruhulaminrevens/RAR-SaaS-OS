@@ -25,6 +25,11 @@ export const SEED = {
     { code: 'accountant', name: 'Accountant', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'command-center.approvals-inbox.read', 'accounting.*', 'treasury.*', 'invoicing.*', 'reports.*', 'organization.parties.read', 'organization.cost-centers.*', 'catalog.products.read', 'catalog.services.read', 'catalog.tax-categories.read'] },
     { code: 'catalog_manager', name: 'Catalog manager', privileged: false, permissions: ['command-center.executive-overview.read', 'catalog.*', 'organization.parties.*'] },
     { code: 'viewer', name: 'Viewer', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.personal-workspace.read'] },
+    // S220: runs the warehouse; cannot approve its own stock adjustments or change valuation settings
+    { code: 'storekeeper', name: 'Storekeeper', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.approvals-inbox.read',
+      'inventory.warehouses.read', 'inventory.stock-ledger.read', 'inventory.availability.read', 'inventory.reservations.read', 'inventory.reservations.manage',
+      'inventory.transfers.read', 'inventory.transfers.manage', 'inventory.adjustments.read', 'inventory.adjustments.manage', 'inventory.valuation.read',
+      'catalog.products.read'] },
   ],
   users: [
     { email: 'owner@demo.example', name: 'Demo Owner', grants: [
@@ -43,12 +48,16 @@ export const SEED = {
     { email: 'admin@demo.example', name: 'Demo Admin', grants: [
       { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'admin' },
     ] },
+    { email: 'storekeeper@demo.example', name: 'Demo Storekeeper', grants: [
+      { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'storekeeper' },
+    ] },
   ],
   /** Maker-checker policies (S140): who may approve which privileged action. */
   approvalPolicies: [
     { kind: 'access.invitation', approver: 'access.invitations.approve', required: 1 },
     { kind: 'access.role-grant', approver: 'access.roles.approve', required: 1 },
     { kind: 'ledger.journal-post', approver: 'accounting.journal-vouchers.approve', required: 1 },
+    { kind: 'inventory.adjustment-post', approver: 'inventory.adjustments.approve', required: 1 },
   ],
 } as const;
 
@@ -114,6 +123,7 @@ export async function seed(adminUrl: string, password: string): Promise<void> {
         }
       }
       for (const [code, id] of companyIds) await seedBusiness(c, tenant.id, code, id);
+      for (const [code, id] of companyIds) await seedInventory(c, tenant.id, code, id);
     }
     await c.query('COMMIT');
   } catch (e) {
@@ -190,4 +200,29 @@ async function seedBusiness(c: pg.Client, tenantId: string, companyCode: string,
     await c.query(`INSERT INTO app.exchange_rates (tenant_id, company_id, currency, rate_date, rate, source) VALUES ($1,$2,'USD','2026-07-01',120.5,'synthetic')`, [tenantId, companyId]);
   }
   void g;
+}
+
+/**
+ * S220 synthetic inventory setup per company: an adjustment account (added to charts created before S220),
+ * inventory settings and warehouses. Idempotent: skipped for a company that already has settings.
+ */
+async function seedInventory(c: pg.Client, tenantId: string, companyCode: string, companyId: string) {
+  if ((await c.query('SELECT 1 FROM app.inventory_settings WHERE tenant_id = $1 AND company_id = $2', [tenantId, companyId])).rowCount) return;
+  const group = (await c.query<{ id: string }>("SELECT id FROM app.account_groups WHERE tenant_id = $1 AND company_id = $2 AND code = '5000'", [tenantId, companyId])).rows[0];
+  if (!group) return;
+  await c.query(`INSERT INTO app.accounts (tenant_id, company_id, group_id, code, name, nature) VALUES ($1,$2,$3,'5200','Inventory adjustments and shrinkage','expense')
+    ON CONFLICT (tenant_id, company_id, code) DO NOTHING`, [tenantId, companyId, group.id]);
+  const adj = (await c.query<{ id: string }>("SELECT id FROM app.accounts WHERE tenant_id = $1 AND company_id = $2 AND code = '5200'", [tenantId, companyId])).rows[0]!.id;
+  // DDL: every adjustment worth 50,000 or more needs an independent approver
+  await c.query('INSERT INTO app.inventory_settings (tenant_id, company_id, adjustment_account_id, adjustment_approval_threshold) VALUES ($1,$2,$3,$4)',
+    [tenantId, companyId, adj, companyCode === 'DDL' ? 50000 : null]);
+  const warehouses: Record<string, [string, string, string | null][]> = {
+    DDL: [['MAIN', 'Dhaka main warehouse', 'DHK'], ['CTG', 'Chattogram depot', 'CTG']],
+    DMF: [['RM', 'Raw material store', 'GZP'], ['FG', 'Finished goods store', 'GZP']],
+    SRC: [['SHOP', 'Mirpur outlet stock room', 'MIR']],
+  };
+  for (const [code, name, branch] of warehouses[companyCode] ?? [['MAIN', 'Main warehouse', null]]) {
+    await c.query(`INSERT INTO app.warehouses (tenant_id, company_id, code, name, branch_id)
+      VALUES ($1,$2,$3,$4,(SELECT id FROM app.branches WHERE tenant_id = $1 AND company_id = $2 AND code = $5))`, [tenantId, companyId, code, name, branch]);
+  }
 }

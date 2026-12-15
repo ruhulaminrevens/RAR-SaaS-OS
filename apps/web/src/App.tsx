@@ -11,6 +11,7 @@ import { BranchesPage, CompanySettingsPage, ModulesPage, TemplatesPage } from '.
 import { AccessReviewPage, InvitationsPage, MembersPage } from './pages/admin/Access.tsx';
 import { AlertsPage, ApprovalsPage, MediaLibraryPage } from './pages/admin/Workflow.tsx';
 import { ImportPage, PartiesPage, PriceListsPage, ProductsPage, RefListPage, SkuBarcodePage, TaxCodesPage, UnitsPage } from './pages/business/MasterData.tsx';
+import { AdjustmentsPage, AvailabilityPage, ReservationsPage, StockLedgerPage, TransfersPage, ValuationPage, WarehousesPage } from './pages/business/Inventory.tsx';
 import { ChartOfAccountsPage, CostCentersPage, ExchangeRatesPage, FiscalPeriodsPage, GeneralLedgerPage, JournalsPage, OpeningBalancesPage, TrialBalancePage } from './pages/business/Accounting.tsx';
 
 export const HOME = '/command-center/executive-overview';
@@ -91,6 +92,16 @@ export function App() {
         <Route path="/accounting/general-ledger" element={<GeneralLedgerPage />} />
         <Route path="/accounting/trial-balance" element={<TrialBalancePage />} />
         <Route path="/accounting/exchange-rates" element={<ExchangeRatesPage />} />
+        {/* S220 inventory */}
+        <Route path="/inventory/warehouses" element={<WarehousesPage />} />
+        <Route path="/inventory/availability" element={<AvailabilityPage />} />
+        <Route path="/inventory/stock-ledger" element={<StockLedgerPage />} />
+        <Route path="/inventory/reservations" element={<ReservationsPage />} />
+        <Route path="/inventory/adjustments" element={<AdjustmentsPage />} />
+        <Route path="/inventory/adjustments/:id" element={<AdjustmentsPage />} />
+        <Route path="/inventory/transfers" element={<TransfersPage />} />
+        <Route path="/inventory/transfers/:id" element={<TransfersPage />} />
+        <Route path="/inventory/valuation" element={<ValuationPage />} />
         <Route path="*" element={<PlannedPage />} />
       </Route>
       <Route path="/" element={<Navigate to={HOME} replace />} />

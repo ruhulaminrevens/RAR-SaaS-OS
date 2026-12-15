@@ -342,6 +342,99 @@ async function main() {
       await owner.screenshot({ path: join(out, 's210-closing.png') });
     });
 
+    // ---- S220 inventory ---------------------------------------------------------------------------
+    const itemLine = async (page: Page, n: number, sku: string, label: string, quantity: string, unitCost?: string) => {
+      await page.getByLabel(`Line ${n} item search`).fill(sku);
+      await page.getByLabel(`Line ${n} item`, { exact: true }).selectOption({ label });
+      await page.getByLabel(`Line ${n} quantity`).fill(quantity);
+      if (unitCost !== undefined) await page.getByLabel(`Line ${n} unit cost`).fill(unitCost);
+    };
+    await step('S220: opening stock shows exact totals, posts an inventory journal and appears in availability and the stock ledger', async () => {
+      await owner.goto('/inventory/adjustments/new');
+      await owner.getByLabel('Warehouse').selectOption({ label: 'MAIN · Dhaka main warehouse' });
+      await owner.getByLabel('Date').fill('2026-07-01');
+      await owner.getByLabel('Narration').fill('Browser test opening stock');
+      await itemLine(owner, 1, 'P-1001', 'P-1001 · Sample Eau de Parfum 100 ml', '12', '1450.50');
+      await owner.getByTestId('adj-in-total').filter({ hasText: '17,406.00' }).waitFor();
+      await owner.getByRole('button', { name: 'Save and post' }).click();
+      await owner.getByTestId('adj-state').filter({ hasText: 'Posted' }).waitFor();
+      await owner.getByTestId('adj-voucher').filter({ hasText: /^IV-FY2026-27-\d{6}$/ }).waitFor();
+      await owner.getByTestId('adj-total').filter({ hasText: '17,406.00' }).waitFor();
+      await owner.goto('/inventory/availability');
+      const row = owner.getByRole('row').filter({ hasText: 'P-1001' }).filter({ hasText: 'MAIN' });
+      await row.getByRole('cell', { name: '12 PCS' }).waitFor();
+      await row.getByRole('link', { name: 'P-1001' }).click();
+      await owner.getByTestId('ledger-closing-qty').filter({ hasText: /^12$/ }).waitFor();
+      await owner.screenshot({ path: join(out, 's220-stock-ledger.png') });
+    });
+
+    await step('S220: reserved stock cannot be issued; the refused post stays a draft with the reason', async () => {
+      await owner.goto('/inventory/reservations');
+      await owner.getByLabel('Item search').fill('P-1001');
+      await owner.getByLabel('Item', { exact: true }).selectOption({ label: 'P-1001 · Sample Eau de Parfum 100 ml' });
+      await owner.getByLabel('Warehouse').selectOption({ label: 'MAIN · Dhaka main warehouse' });
+      await owner.getByLabel(/^Quantity/).fill('10');
+      await owner.getByLabel('Reserved for (order or reference)').fill('SO-BROWSER-1');
+      await owner.getByRole('button', { name: 'Reserve' }).click();
+      await owner.getByRole('cell', { name: 'SO-BROWSER-1' }).waitFor();
+      await owner.goto('/inventory/adjustments/new');
+      await owner.getByLabel('Warehouse').selectOption({ label: 'MAIN · Dhaka main warehouse' });
+      await owner.getByLabel('Reason').selectOption({ label: 'Damaged' });
+      await owner.getByLabel('Narration').fill('Browser test damage');
+      await itemLine(owner, 1, 'P-1001', 'P-1001 · Sample Eau de Parfum 100 ml', '-5');
+      await owner.getByRole('button', { name: 'Save and post' }).click();
+      await owner.getByTestId('adj-state').filter({ hasText: 'Draft' }).waitFor();
+      await owner.getByRole('alert').filter({ hasText: /Not enough stock available.*available 2, requested 5/ }).waitFor();
+    });
+
+    await step('S220: a transfer is dispatched at cost, stays in the valuation while in transit, then is received', async () => {
+      await owner.goto('/inventory/transfers/new');
+      await owner.getByLabel('From warehouse').selectOption({ label: 'MAIN · Dhaka main warehouse' });
+      await owner.getByLabel('To warehouse').selectOption({ label: 'CTG · Chattogram depot' });
+      await owner.getByLabel('Narration').fill('Browser test replenishment');
+      await itemLine(owner, 1, 'P-1001', 'P-1001 · Sample Eau de Parfum 100 ml', '2');
+      await owner.getByRole('button', { name: 'Save draft' }).click();
+      await owner.getByRole('button', { name: 'Dispatch' }).click();
+      await owner.getByTestId('trf-state').filter({ hasText: 'In transit' }).waitFor();
+      await owner.getByTestId('trf-total').filter({ hasText: '2,901.00' }).waitFor();
+      const url = owner.url();
+      await owner.goto('/inventory/valuation');
+      await owner.getByTestId('valuation-status').filter({ hasText: 'Ties to the GL' }).waitFor();
+      await owner.getByRole('row').filter({ hasText: 'In transit' }).getByRole('cell', { name: '2,901.00' }).waitFor();
+      await owner.goto(url);
+      await owner.getByRole('button', { name: 'Receive' }).click();
+      await owner.getByTestId('trf-state').filter({ hasText: 'Received' }).waitFor();
+    });
+
+    await step('S220 maker-checker: a storekeeper adjustment above the threshold waits for the owner, then posts', async () => {
+      const { ctx, page } = await newPage(browser);
+      await signIn(page, 'storekeeper@demo.example');
+      await pick(page, 'DDL');
+      await page.goto('/inventory/adjustments/new');
+      await page.getByLabel('Warehouse').selectOption({ label: 'CTG · Chattogram depot' });
+      await page.getByLabel('Reason').selectOption({ label: 'Stock found' });
+      await page.getByLabel('Narration').fill('Browser test stock found');
+      await itemLine(page, 1, 'P-1002', 'P-1002 · Sample Body Spray 150 ml', '300', '200');
+      await page.getByRole('button', { name: 'Save and post' }).click();
+      await page.getByTestId('adj-state').filter({ hasText: 'Waiting for approval' }).waitFor();
+      const url = page.url();
+      await owner.goto('/command-center/approvals-inbox');
+      await owner.locator('li', { hasText: 'Browser test stock found' }).getByRole('button', { name: 'Approve' }).click();
+      for (let i = 0; i < 50; i++) {
+        await page.goto(url);
+        if (await page.getByTestId('adj-state').filter({ hasText: 'Posted' }).count()) break;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      await page.getByTestId('adj-state').filter({ hasText: 'Posted' }).waitFor({ timeout: 2000 });
+      await page.getByText(/posted by Demo Owner/).waitFor();
+      await ctx.close();
+      await owner.goto('/inventory/valuation');
+      await owner.getByTestId('valuation-status').filter({ hasText: 'Ties to the GL' }).waitFor();
+      await owner.getByTestId('valuation-total').filter({ hasText: '77,406.00' }).waitFor();
+      await owner.getByTestId('valuation-gl').filter({ hasText: '77,406.00' }).waitFor();
+      await owner.screenshot({ path: join(out, 's220-valuation.png') });
+    });
+
     await step('turn on MFA, then sign-in asks for the code', async () => {
       const { ctx, page } = await newPage(browser);
       await signIn(page, 'retail@demo.example');
@@ -407,7 +500,8 @@ async function main() {
           await signIn(page, 'owner@demo.example');
           await pick(page, 'DDL');
           for (const path of ['/command-center/executive-overview', '/organization/legal-entities', '/access/users', '/command-center/approvals-inbox', '/addons/module-catalog', '/account',
-            '/organization/parties', '/catalog/products', '/catalog/price-lists', '/accounting/chart-of-accounts', '/accounting/journal-vouchers', '/accounting/journal-vouchers/new', '/accounting/trial-balance', '/accounting/closing']) {
+            '/organization/parties', '/catalog/products', '/catalog/price-lists', '/accounting/chart-of-accounts', '/accounting/journal-vouchers', '/accounting/journal-vouchers/new', '/accounting/trial-balance', '/accounting/closing',
+            '/inventory/availability', '/inventory/adjustments/new', '/inventory/transfers', '/inventory/valuation']) {
             await page.goto(path);
             await page.locator('main h1').first().waitFor();
             await page.waitForLoadState('networkidle');
@@ -432,7 +526,7 @@ async function main() {
   }
 
   const failed = results.filter((r) => r.status === 'FAIL');
-  const summary = { suite: 'S190 + S200/S210 browser regression', at: new Date().toISOString(), browser: `chromium ${chromium.name()}`, passed: results.length - failed.length, failed: failed.length, results };
+  const summary = { suite: 'S190 + S200/S210 + S220 browser regression', at: new Date().toISOString(), browser: `chromium ${chromium.name()}`, passed: results.length - failed.length, failed: failed.length, results };
   writeFileSync(join(out, 'results.json'), JSON.stringify(summary, null, 2));
   writeFileSync(join(out, 'server.log'), serverLog);
   console.log(`\n${summary.passed}/${results.length} passed`);

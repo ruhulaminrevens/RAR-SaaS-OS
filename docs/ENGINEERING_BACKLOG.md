@@ -63,3 +63,6 @@ S001/S002 REVIEW (PR #2). S100 REVIEW (PR #3). S110, S120, S130, S140 and S190 R
 
 ## Status 2026-12-14 (Phase 2 start)
 PR #2, #3 and #4 merged on owner authorization; main = `30d07d0`, CI green. **S190 ACCEPTED** by the owner for the applicable Phase 1 scope; its NOT_RUN items stay open for production acceptance. Owner authorized Phase 2 for S200 and S210 only. S200 and S210 are REVIEW on branch `ai/S200-S210-master-data-accounting` (evidence: `docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md`, ADR-003, ADR-004). S220 and later remain PLANNED; S220 builds on the contracts in that report.
+
+## Status 2026-12-15 (S220)
+PR #5 (S200/S210) merged on owner authorization; main = `da48acf`, CI green. Owner authorized S220 only. S220 is REVIEW on branch `ai/S220-inventory-engine` (evidence: `docs/phase2/S220_INVENTORY.md`, ADR-005). S230 and S290 remain PLANNED and need explicit owner authorization.
