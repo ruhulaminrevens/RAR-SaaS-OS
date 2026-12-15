@@ -359,7 +359,7 @@ function AdjustmentDetail({ id }: { id: string }) {
           <form className="form-cols" style={{ marginTop: 12 }} onSubmit={(e) => e.preventDefault()} aria-label="Reverse adjustment">
             <label>Reason<input required minLength={3} value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} /></label>
             <label>Reversal date (blank = same date)<input type="date" value={rev.date} onChange={(e) => setRev({ ...rev, date: e.target.value })} /></label>
-            <button disabled={rev.reason.trim().length < 3 || a.busy} onClick={async () => { if (await a.run(`/inventory/adjustments/${id}/actions/reverse`, { method: 'POST', body: { reason: rev.reason, date: rev.date || undefined } }, () => 'Reversed.')) reload(); }}>Reverse</button>
+            <button disabled={rev.reason.trim().length < 3 || a.busy} onClick={async () => { if (await a.run<{ state?: string }>(`/inventory/adjustments/${id}/actions/reverse`, { method: 'POST', body: { reason: rev.reason, date: rev.date || undefined } }, (x) => x?.state === 'pending_approval' ? 'Sent for approval: this reversal is at or above the approval threshold, so another authorized person must approve it.' : 'Reversed.')) reload(); }}>Reverse</button>
           </form>
         )}
         <Feedback error={a.error ?? (data.state === 'draft' ? postError ?? null : null)} message={a.message} />
@@ -500,7 +500,7 @@ export function ValuationPage() {
             {rec.data && <ul className="small" aria-label="Reconciliation checks">{rec.data.checks.map((c) => <li key={c.check}><span className={Number(c.problems) === 0 ? 'ok' : 'bad'}>{Number(c.problems) === 0 ? 'OK' : c.problems}</span> {c.check.replace(/_/g, ' ')}{c.detail && Number(c.problems) !== 0 ? ` (${c.detail})` : ''}</li>)}</ul>}
           </section>
           {st.data && (
-            <form className="panel stack" onSubmit={async (e) => { e.preventDefault(); if (await a.run('/inventory/settings', { method: 'PUT', body: { adjustmentAccountId: form.adjustmentAccountId || null, adjustmentApprovalThreshold: form.adjustmentApprovalThreshold || null } }, () => 'Settings saved.')) { setF(null); st.reload(); } }}>
+            <form className="panel stack" onSubmit={async (e) => { e.preventDefault(); if (await a.run('/inventory/settings', { method: 'PUT', body: { adjustmentAccountId: form.adjustmentAccountId || null, adjustmentApprovalThreshold: form.adjustmentApprovalThreshold || null } }, (x: { state?: string }) => x.state === 'pending_approval' ? 'Settings saved. The threshold change was sent for approval and applies only after another authorized person approves it.' : 'Settings saved.')) { setF(null); st.reload(); } }}>
               <h2>Settings</h2>
               <label>Stock adjustment account<select disabled={!st.data.canManage} value={form.adjustmentAccountId} onChange={(e) => setF({ ...form, adjustmentAccountId: e.target.value })}><option value="">Not set</option>{st.data.accounts.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label>
               <label>Approval needed from value (blank = never)<input disabled={!st.data.canManage} inputMode="decimal" value={form.adjustmentApprovalThreshold} onChange={(e) => setF({ ...form, adjustmentApprovalThreshold: e.target.value })} /></label>

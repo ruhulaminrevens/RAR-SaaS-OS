@@ -155,7 +155,8 @@
         "S230"
       ],
       "acceptance": "Finance owner review, P2 gate",
-      "status": "PLANNED"
+      "status": "REVIEW",
+      "evidence": "docs/phase2/S290_CORE_ENGINE_ACCEPTANCE.md"
     },
     {
       "id": "S300",

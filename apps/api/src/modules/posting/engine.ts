@@ -19,7 +19,8 @@ import type { Core, WorkCtx } from '../../core/core.ts';
 import { dec, toUnits } from '../../lib/decimal.ts';
 import { domain, invalid, notFound } from '../../lib/problem.ts';
 import { optStr, str, uuid } from '../../lib/validate.ts';
-import { baseCurrency, createJournal, db, postJournal, type JournalInput, type LineInput } from '../ledger/engine.ts';
+import { registerExecutor } from '../approvals/engine.ts';
+import { baseCurrency, createJournal, db, postJournal, requestReversal, reversalNeedsApproval, type JournalInput, type LineInput } from '../ledger/engine.ts';
 import { date, optUuid } from '../masterdata/common.ts';
 
 export const MAX_POSTING_LINES = 500;
@@ -157,4 +158,24 @@ export async function reverseBusinessPosting(core: Core, c: pg.PoolClient, req: 
   await core.audit(c, req, 'business-posting.reverse', `posting:${id}`, { reason, reversalJournalId: reversal?.id ?? null, voucherNo: reversal?.voucherNo ?? null });
   await core.emit(c, 'posting.reversed', { postingId: id, reversalJournalId: reversal?.id ?? null });
   return reversal;
+}
+
+/**
+ * S290: the reversal entry point for callers. At or above the journal threshold (original
+ * absolute base value) a reversal needs an independent approver; ledger_reverse refuses it
+ * otherwise, so this either reverses now or files an approval request for 'posting.reverse'.
+ */
+export async function reverseOrRequestBusinessPosting(core: Core, c: pg.PoolClient, req: FastifyRequest | null, id: string, on: string | null, reason: string) {
+  const p = (await c.query<{ journal_id: string | null; state: string }>('SELECT journal_id, state FROM business_postings WHERE id = $1', [id])).rows[0];
+  if (p?.state === 'posted' && p.journal_id && (await reversalNeedsApproval(c, p.journal_id)).need) {
+    return requestReversal(core, c, req, 'posting.reverse', p.journal_id, { postingId: id, date: on, reason }, 'business posting');
+  }
+  return { state: 'reversed' as const, reversal: await reverseBusinessPosting(core, c, req, id, on, reason) };
+}
+
+/** Approved large reversal of a business posting, performed by the approver. */
+export function registerPostingExecutor(core: Core) {
+  registerExecutor('posting.reverse', async (c, payload) => {
+    await reverseBusinessPosting(core, c, null, String(payload.postingId), (payload.date as string | null) ?? null, String(payload.reason));
+  });
 }

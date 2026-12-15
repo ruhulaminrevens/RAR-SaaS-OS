@@ -69,3 +69,10 @@ PR #5 (S200/S210) merged on owner authorization; main = `da48acf`, CI green. Own
 
 ## Status 2026-12-15 (S230)
 PR #6 (S220) merged on owner authorization; main = `012e556`, CI green. Owner authorized S230. S230 is REVIEW on branch `ai/S230-posting-fixtures` (evidence: `docs/phase2/S230_POSTING_FIXTURES.md`, ADR-006). S290 remains PLANNED and needs explicit owner authorization.
+
+## Status 2026-12-15 (S290)
+PR #7 (S230) merged on owner authorization; main = `80f351b`, CI green. Owner authorized S290. S290 is REVIEW on branch `ai/S290-core-engine-acceptance` (evidence: `docs/phase2/S290_CORE_ENGINE_ACCEPTANCE.md`), waiting for the finance owner's review. S300 and later remain PLANNED and need explicit owner authorization.
+
+## Status 2026-12-15 (S290 review)
+The owner's review of PR #8 put S290 on HOLD: fix the FIFO defect, implement approval controls (threshold changes, reversals at or above thresholds, no source impersonation of engine journals, no backdated stock events) and re-run the full regression. Implemented on the same branch (migration 0011, `apps/api/test/db/s290-controls.test.ts`, reworked `s290-invariants.test.ts`). S290 stays REVIEW/HOLD until the owner confirms at a green CI head. Phase allocation from the review: bank S320; tax and matching S300/S310/S330; warehouse-level scope and lot/expiry before real use and G04 production; WIP/scrap S600; partial receipt and transfer cancellation before real rollout. S300 and later remain PLANNED and need explicit owner authorization.
+
