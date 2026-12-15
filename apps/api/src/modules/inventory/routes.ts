@@ -3,11 +3,11 @@
 // and inter-warehouse transfers (dispatch -> in transit -> receive).
 import type { FastifyInstance } from 'fastify';
 import type { Core, WorkCtx } from '../../core/core.ts';
-import { fromUnits, optDec, sum, toUnits } from '../../lib/decimal.ts';
+import { cmp, fromUnits, optDec, sum, toUnits } from '../../lib/decimal.ts';
 import { domain, invalid, notFound, stale } from '../../lib/problem.ts';
 import { optStr, str, uuid } from '../../lib/validate.ts';
 import { body, date, diff, history, idParam, ifMatch, oneOf, optDate, optUuid, paging, query, search } from '../masterdata/common.ts';
-import { db } from '../ledger/engine.ts';
+import { db, requestReversal, requestThresholdChange, reversalNeedsApproval } from '../ledger/engine.ts';
 import { activeWarehouse, parseStockLines, postAdjustment, reverseAdjustment, stockItem, toBaseQuantity, type StockLineInput } from './engine.ts';
 
 const CODE = /^[A-Z0-9][A-Z0-9-]{0,19}$/;
@@ -134,7 +134,7 @@ export async function inventoryModule(app: FastifyInstance, { core }: { core: Co
     return { settings: s, accounts, canManage: w.can('inventory.valuation.manage') };
   }));
 
-  app.put('/api/v1/inventory/settings', async (req) => core.inWorkspace(req, async (w) => {
+  app.put('/api/v1/inventory/settings', async (req, reply) => core.inWorkspace(req, async (w) => {
     w.require('inventory.valuation.manage');
     const b = body(req);
     const account = optUuid(b.adjustmentAccountId, 'adjustmentAccountId');
@@ -146,14 +146,22 @@ export async function inventoryModule(app: FastifyInstance, { core }: { core: Co
         throw domain('invalid_adjustment_account', 'Use an active income or expense account that is not a control account');
       }
     }
-    const before = (await w.c.query('SELECT adjustment_account_id AS "adjustmentAccountId", adjustment_approval_threshold::text AS "adjustmentApprovalThreshold" FROM inventory_settings')).rows[0] ?? {};
-    await db(() => w.c.query(
-      `INSERT INTO inventory_settings (tenant_id, company_id, adjustment_account_id, adjustment_approval_threshold) VALUES (current_tenant(), current_company(), $1, $2)
-       ON CONFLICT (tenant_id, company_id) DO UPDATE SET adjustment_account_id = EXCLUDED.adjustment_account_id, adjustment_approval_threshold = EXCLUDED.adjustment_approval_threshold`,
-      [account, threshold]));
-    const after = { adjustmentAccountId: account, adjustmentApprovalThreshold: threshold };
-    await core.audit(w.c, req, 'inventory.settings.update', `company:${w.scope.companyId}`, { changed: diff(before, after) });
-    return after;
+    const before = (await w.c.query<{ adjustmentAccountId: string | null; adjustmentApprovalThreshold: string | null }>(
+      'SELECT adjustment_account_id AS "adjustmentAccountId", adjustment_approval_threshold::text AS "adjustmentApprovalThreshold" FROM inventory_settings')).rows[0]
+      ?? { adjustmentAccountId: null, adjustmentApprovalThreshold: null };
+    if (account !== before.adjustmentAccountId) {
+      await db(() => w.c.query(
+        `INSERT INTO inventory_settings (tenant_id, company_id, adjustment_account_id) VALUES (current_tenant(), current_company(), $1)
+         ON CONFLICT (tenant_id, company_id) DO UPDATE SET adjustment_account_id = EXCLUDED.adjustment_account_id`, [account]));
+      await core.audit(w.c, req, 'inventory.settings.update', `company:${w.scope.companyId}`, { changed: diff(before, { ...before, adjustmentAccountId: account }) });
+    }
+    const prev = before.adjustmentApprovalThreshold;
+    const same = (prev === null && threshold === null) || (prev !== null && threshold !== null && cmp(prev, threshold, 4) === 0);
+    if (same) return { adjustmentAccountId: account, adjustmentApprovalThreshold: prev, state: 'saved' };
+    // S290: thresholds change only through an independent approval; only finance controllers/owners may propose
+    w.require('finance-controls.thresholds.propose');
+    reply.code(202);
+    return { adjustmentAccountId: account, adjustmentApprovalThreshold: prev, ...(await requestThresholdChange(core, w.c, req, 'stock_adjustment', prev, threshold)) };
   }));
 
   // ---- item lookup (for document forms) -----------------------------------------------------------
@@ -424,10 +432,19 @@ export async function inventoryModule(app: FastifyInstance, { core }: { core: Co
     return { id, state: 'draft' };
   }));
 
-  app.post('/api/v1/inventory/adjustments/:id/actions/reverse', async (req) => core.inWorkspace(req, async (w) => {
+  app.post('/api/v1/inventory/adjustments/:id/actions/reverse', async (req, reply) => core.inWorkspace(req, async (w) => {
     w.require('inventory.adjustments.reverse');
     const b = body(req);
-    return reverseAdjustment(core, w, req, idParam(req), optDate(b.date, 'date'), str(b.reason, 'reason', { max: 300, min: 3 }));
+    const id = idParam(req);
+    const on = optDate(b.date, 'date');
+    const reason = str(b.reason, 'reason', { max: 300, min: 3 });
+    // S290: at or above a threshold the reversal needs an independent approver (ledger_reverse enforces it)
+    const a = (await w.c.query<{ journal_id: string | null; state: string }>('SELECT journal_id, state FROM stock_adjustments WHERE id = $1', [id])).rows[0];
+    if (a?.state === 'posted' && a.journal_id && (await reversalNeedsApproval(w.c, a.journal_id)).need) {
+      reply.code(202);
+      return requestReversal(core, w.c, req, 'inventory.adjustment-reverse', a.journal_id, { adjustmentId: id, date: on, reason }, 'stock adjustment');
+    }
+    return reverseAdjustment(core, w, req, id, on, reason);
   }));
 
   // ---- transfers ----------------------------------------------------------------------------------

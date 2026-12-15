@@ -53,6 +53,9 @@ concurrency or against a mistaken direct query.
   `apps/api/test/db/s210-accounting.test.ts`), including two-connection race tests.
 - Schema changes to the ledger need a migration that re-creates the definer functions with the
   same ownership and grants.
+- S290 (migration 0011): `ledger_reverse` also enforces approval for reversals at or above the
+  thresholds (`REVERSAL_NEEDS_APPROVAL` without an approved request for that journal), and thresholds
+  change only through `finance_threshold_apply` for an approved `finance.threshold-change` request.
 - Period insertion is still done by the API role (overlaps are refused by an exclusion
   constraint); fiscal year creation could move into the engine later.
 

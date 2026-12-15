@@ -132,4 +132,13 @@ const LEDGER_ERRORS: [string, number, string][] = [
   ['POSTING_RETURN_INVALID', 422, 'A return must name a live issue line of the same item'],
   ['POSTING_RETURN_EXCEEDS_ISSUE', 422, 'More would be returned than was issued'],
   ['POSTING_JOURNAL_INVALID', 422, 'The journal does not belong to this posting'],
+  // S290 finance controls (0011)
+  ['ENGINE_JOURNAL_UNVERIFIED', 403, 'Inventory and posting journals are created and reversed only by their engines'],
+  ['ENGINE_JOURNAL_MISSING', 409, 'A posted stock or business document must carry its journal'],
+  ['ENGINE_REVERSAL_INCOMPLETE', 409, 'A reversed document must carry its reversal journal'],
+  ['STOCK_BACKDATED', 422, 'Later stock movements already exist for this item and warehouse; backdating needs a recost workflow that does not exist yet'],
+  ['REVERSAL_NEEDS_APPROVAL', 403, 'This reversal is at or above the approval threshold and needs an independent approver'],
+  ['THRESHOLD_CHANGE_NOT_APPROVED', 403, 'Approval thresholds change only through an approved request'],
+  ['THRESHOLD_CHANGED', 409, 'The threshold changed after this request was made; file a new request'],
+  ['THRESHOLD_INVALID', 400, 'Enter a threshold of zero or more'],
 ];

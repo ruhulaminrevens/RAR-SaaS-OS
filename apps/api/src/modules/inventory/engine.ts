@@ -161,7 +161,7 @@ export async function postAdjustment(core: Core, w: WorkCtx, req: FastifyRequest
 }
 
 /** Reverses a posted adjustment: mirror stock movements and the ledger reversal, in one transaction. */
-export async function reverseAdjustment(core: Core, w: WorkCtx, req: FastifyRequest, id: string, on: string | null, reason: string) {
+export async function reverseAdjustment(core: Core, w: WorkCtx, req: FastifyRequest | null, id: string, on: string | null, reason: string) {
   const journalId = (await db(() => w.c.query<{ j: string | null }>('SELECT stock_adjustment_reverse($1, $2, $3) AS j', [id, on, reason]))).rows[0]!.j;
   let reversal: { id: string; voucherNo: string } | null = null;
   if (journalId) {
@@ -179,6 +179,10 @@ export async function reverseAdjustment(core: Core, w: WorkCtx, req: FastifyRequ
 
 /** Maker-checker executor: runs in the approver's scope; refuses if the value changed since approval. */
 export function registerInventoryExecutor(core: Core) {
+  // S290: an approved reversal of a large adjustment, performed by the approver
+  registerExecutor('inventory.adjustment-reverse', async (c, payload) => {
+    await reverseAdjustment(core, { c } as WorkCtx, null, String(payload.adjustmentId), (payload.date as string | null) ?? null, String(payload.reason));
+  });
   registerExecutor('inventory.adjustment-post', async (c, payload, request) => {
     const id = String(payload.adjustmentId);
     const a = (await c.query<{ state: string; approval_request_id: string | null }>('SELECT state, approval_request_id FROM stock_adjustments WHERE id = $1 FOR UPDATE', [id])).rows[0];

@@ -4,10 +4,12 @@ import { registerJob } from './jobs/engine.ts';
 import { executeApproved } from './approvals/engine.ts';
 import { registerLedgerExecutor } from './ledger/engine.ts';
 import { registerInventoryExecutor } from './inventory/engine.ts';
+import { registerPostingExecutor } from './posting/engine.ts';
 
 export function registerEventHandlers(core: Core) {
   registerLedgerExecutor(core);
   registerInventoryExecutor(core);
+  registerPostingExecutor(core);
   registerJob('event:approval.approved', (c, job) => executeApproved(core, c, String(job.payload.requestId)));
   registerJob('event:invitation.accepted', async (c, job) => {
     const r = await c.query<{ invited_by: string; email: string }>(

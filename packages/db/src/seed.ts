@@ -21,8 +21,11 @@ export const SEED = {
   ],
   roles: [
     { code: 'owner', name: 'Owner', privileged: true, permissions: ['*'] },
-    { code: 'admin', name: 'Administrator', privileged: true, permissions: ['command-center.*', 'organization.*', 'access.*', 'addons.*', 'documents.*'] },
+    { code: 'admin', name: 'Administrator', privileged: true, permissions: ['command-center.*', 'organization.*', 'access.*', 'addons.*', 'documents.*', 'finance-controls.thresholds.approve'] },
     { code: 'accountant', name: 'Accountant', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'command-center.approvals-inbox.read', 'accounting.*', 'treasury.*', 'invoicing.*', 'reports.*', 'organization.parties.read', 'organization.cost-centers.*', 'catalog.products.read', 'catalog.services.read', 'catalog.tax-categories.read'] },
+    // S290: proposes threshold changes; a different controller, the owner or an admin approves them
+    { code: 'finance_controller', name: 'Finance controller', privileged: true, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'command-center.approvals-inbox.read',
+      'accounting.*', 'reports.*', 'inventory.valuation.read', 'inventory.stock-ledger.read', 'inventory.adjustments.read', 'inventory.adjustments.approve', 'finance-controls.thresholds.propose', 'finance-controls.thresholds.approve'] },
     { code: 'catalog_manager', name: 'Catalog manager', privileged: false, permissions: ['command-center.executive-overview.read', 'catalog.*', 'organization.parties.*'] },
     { code: 'viewer', name: 'Viewer', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.personal-workspace.read'] },
     // S220: runs the warehouse; cannot approve its own stock adjustments or change valuation settings
@@ -48,6 +51,9 @@ export const SEED = {
     { email: 'admin@demo.example', name: 'Demo Admin', grants: [
       { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'admin' },
     ] },
+    { email: 'finance@demo.example', name: 'Demo Finance Controller', grants: [
+      { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'finance_controller' },
+    ] },
     { email: 'storekeeper@demo.example', name: 'Demo Storekeeper', grants: [
       { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'storekeeper' },
     ] },
@@ -58,6 +64,11 @@ export const SEED = {
     { kind: 'access.role-grant', approver: 'access.roles.approve', required: 1 },
     { kind: 'ledger.journal-post', approver: 'accounting.journal-vouchers.approve', required: 1 },
     { kind: 'inventory.adjustment-post', approver: 'inventory.adjustments.approve', required: 1 },
+    // S290: large reversals and threshold changes (also inserted for existing tenants by 0011)
+    { kind: 'ledger.journal-reverse', approver: 'accounting.journal-vouchers.approve', required: 1 },
+    { kind: 'inventory.adjustment-reverse', approver: 'inventory.adjustments.approve', required: 1 },
+    { kind: 'posting.reverse', approver: 'accounting.journal-vouchers.approve', required: 1 },
+    { kind: 'finance.threshold-change', approver: 'finance-controls.thresholds.approve', required: 1 },
   ],
 } as const;
 

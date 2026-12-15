@@ -52,10 +52,12 @@ reservations of the same stock) must not break any of them.
 
 ## Consequences
 - Integrity holds even against a mistaken direct query from the API role.
-- Costing follows posting order. A back-dated movement does not re-cost later issues; this is
-  documented and left for an owner decision (see the S220 report).
-- `rar_app` can still create a manual journal with `source_type = 'inventory'` through the ledger
-  engine; it cannot reverse one, and `stock_reconcile` reports any GL difference.
+- Costing follows posting order. Since S290 (migration 0011, owner decision on PR #8) a back-dated
+  movement that precedes a later movement of the same item in the same warehouse is refused
+  (`STOCK_BACKDATED`) until an approved re-cost workflow exists.
+- Since S290 `rar_app` cannot create or reverse a journal with `source_type = 'inventory'` or `'posting'`
+  on its own: deferred triggers verify at commit that the journal is the one recorded on its stock
+  document / posting and moves inventory exactly by its values (superseding the earlier note that it could).
 - Lots, serials, bins, counts, expiry, reorder and ageing are not part of S220.
 
 ## Alternatives considered

@@ -342,7 +342,7 @@ function JournalDetail({ id }: { id: string }) {
           <form className="form-cols" style={{ marginTop: 12 }} onSubmit={(e) => e.preventDefault()} aria-label="Reverse or amend">
             <label>Reason<input required minLength={3} value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} /></label>
             <label>Reversal date (blank = same date)<input type="date" value={rev.date} onChange={(e) => setRev({ ...rev, date: e.target.value })} /></label>
-            <button disabled={rev.reason.trim().length < 3 || a.busy} onClick={async () => { const r = await a.run<{ reversalId: string }>(`/accounting/journals/${id}/actions/reverse`, { method: 'POST', body: { reason: rev.reason, date: rev.date || undefined } }); if (r) nav(`/accounting/journal-vouchers/${r.reversalId}`); }}>Reverse</button>
+            <button disabled={rev.reason.trim().length < 3 || a.busy} onClick={async () => { const r = await a.run<{ reversalId?: string; state?: string }>(`/accounting/journals/${id}/actions/reverse`, { method: 'POST', body: { reason: rev.reason, date: rev.date || undefined } }, (x) => x.state === 'pending_approval' ? 'Sent for approval: this reversal is at or above the approval threshold, so another authorized person must approve it.' : undefined); if (r?.reversalId) nav(`/accounting/journal-vouchers/${r.reversalId}`); }}>Reverse</button>
             <button disabled={rev.reason.trim().length < 3 || a.busy} onClick={async () => { const r = await a.run<{ draftId: string }>(`/accounting/journals/${id}/actions/amend`, { method: 'POST', body: { reason: rev.reason, date: rev.date || undefined } }); if (r) nav(`/accounting/journal-vouchers/${r.draftId}`); }}>Amend (reverse and copy to draft)</button>
           </form>
         )}
@@ -463,7 +463,7 @@ export function ExchangeRatesPage() {
             <label htmlFor="fx-date">Date</label><input id="fx-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
             <label htmlFor="fx-rate">Rate</label><input id="fx-rate" required inputMode="decimal" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} />
             <button className="primary" type="submit">Save rate</button></form>}
-          {data && <form className="panel stack" onSubmit={async (e) => { e.preventDefault(); if (await a.run('/accounting/settings', { method: 'PUT', body: { journalApprovalThreshold: threshold || null } }, () => 'Saved.')) { setThreshold(null); reload(); } }}>
+          {data && <form className="panel stack" onSubmit={async (e) => { e.preventDefault(); if (await a.run<{ state?: string }>('/accounting/settings', { method: 'PUT', body: { journalApprovalThreshold: threshold || null } }, (x) => x.state === 'pending_approval' ? 'Change sent for approval. It applies only after another authorized person approves it.' : 'Saved.')) { setThreshold(null); reload(); } }}>
             <h2>Journal approval</h2>
             <p className="small">Journals of {data.baseCurrency} {data.approvalThreshold ?? '—'} or more need a second person to approve them. {data.approvalThreshold === null && 'Currently never required.'}</p>
             <label htmlFor="th">Threshold (blank = never)</label><input id="th" inputMode="decimal" value={threshold ?? data.approvalThreshold ?? ''} onChange={(e) => setThreshold(e.target.value)} />
