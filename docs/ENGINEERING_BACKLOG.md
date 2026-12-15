@@ -69,3 +69,6 @@ PR #5 (S200/S210) merged on owner authorization; main = `da48acf`, CI green. Own
 
 ## Status 2026-12-15 (S230)
 PR #6 (S220) merged on owner authorization; main = `012e556`, CI green. Owner authorized S230. S230 is REVIEW on branch `ai/S230-posting-fixtures` (evidence: `docs/phase2/S230_POSTING_FIXTURES.md`, ADR-006). S290 remains PLANNED and needs explicit owner authorization.
+
+## Status 2026-12-15 (S290)
+PR #7 (S230) merged on owner authorization; main = `80f351b`, CI green. Owner authorized S290. S290 is REVIEW on branch `ai/S290-core-engine-acceptance` (evidence: `docs/phase2/S290_CORE_ENGINE_ACCEPTANCE.md`), waiting for the finance owner's review. S300 and later remain PLANNED and need explicit owner authorization.
