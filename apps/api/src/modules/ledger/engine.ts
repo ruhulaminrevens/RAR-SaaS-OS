@@ -180,11 +180,8 @@ export async function postJournal(core: Core, w: WorkCtx, req: FastifyRequest | 
 export async function reversalNeedsApproval(c: pg.PoolClient, journalId: string): Promise<{ need: boolean; voucherNo: string | null; totalBase: string | null }> {
   const r = (await c.query<{ voucher_no: string | null; total_base: string | null; need: boolean }>(
     `SELECT j.voucher_no, j.total_base::text AS total_base,
-            coalesce(j.total_base >= co.journal_approval_threshold, false)
-            OR coalesce(CASE WHEN j.source_type = 'inventory' AND j.source_id LIKE 'adjustment:%' THEN
-                 (SELECT coalesce(sum(abs(l.value)), 0) FROM stock_adjustment_lines l WHERE l.adjustment_id = substr(j.source_id, 12)::uuid)
-                 >= (SELECT s.adjustment_approval_threshold FROM inventory_settings s WHERE s.company_id = j.company_id) END, false) AS need
-       FROM journals j JOIN companies co ON co.id = j.company_id WHERE j.id = $1`, [journalId])).rows[0];
+            ledger_reversal_needs_approval(j.id) AS need
+       FROM journals j WHERE j.id = $1`, [journalId])).rows[0];
   // unknown or invisible journal: ledger_reverse reports JOURNAL_NOT_FOUND
   if (!r) return { need: false, voucherNo: null, totalBase: null };
   return { need: r.need, voucherNo: r.voucher_no, totalBase: r.total_base };
