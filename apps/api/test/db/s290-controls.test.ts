@@ -274,8 +274,8 @@ describe('reversal policy survives later threshold changes and binds the approve
 
       const jr = await accountant.post(`/api/v1/accounting/journals/${jid}/actions/reverse`, { date: '2026-11-28', reason: 'Approved correction' });
       expect(jr.statusCode).toBe(202);
-      const ar = await keeper.post(`/api/v1/inventory/adjustments/${adjustment.id}/actions/reverse`, { date: '2026-11-28', reason: 'Approved count correction' });
-      expect(ar.statusCode).toBe(202);
+      const ar = await owner.post(`/api/v1/inventory/adjustments/${adjustment.id}/actions/reverse`, { date: '2026-11-28', reason: 'Approved count correction' });
+      expect(ar.statusCode, ar.body).toBe(202);
       const pr = await inScope((c) => reverseOrRequestBusinessPosting(core, c, null, posting.postingId, '2026-11-28', 'Approved receipt correction'));
       expect(pr).toMatchObject({ state: 'pending_approval' });
 
@@ -284,7 +284,7 @@ describe('reversal policy survives later threshold changes and binds the approve
       expect(await message(inScope((c) => c.query("SELECT ledger_reverse($1, '2026-11-28', 'Different reason')", [jid])))).toMatch(/REVERSAL_NEEDS_APPROVAL/);
       expect(await message(inScope((c) => c.query("SELECT ledger_reverse($1, '2026-11-29', 'Approved correction')", [jid])))).toMatch(/REVERSAL_NEEDS_APPROVAL/);
       expect(await message(inScope((c) => c.query("SELECT ledger_reverse($1, '2026-11-28', 'Approved correction')", [jid]), 'accountant@demo.example'))).toMatch(/REVERSAL_NEEDS_APPROVAL/);
-      await owner.post(`/api/v1/approvals/${ar.json().approvalId}/actions/decide`, { decision: 'approve' });
+      await finance.post(`/api/v1/approvals/${ar.json().approvalId}/actions/decide`, { decision: 'approve' });
       const postingApproval = (pr as { approvalId: string }).approvalId;
       await accountant.post(`/api/v1/approvals/${postingApproval}/actions/decide`, { decision: 'approve' });
       await env.worker.drain();
