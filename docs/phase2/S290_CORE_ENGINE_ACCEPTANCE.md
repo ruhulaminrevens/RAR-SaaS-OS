@@ -1,5 +1,18 @@
 # S290 — Core engine acceptance (Phase 2 gate: G03 + G04 core)
 
+## 2026-12-20 — Owner-authorized Phase 2 core closure
+
+**ACCEPTED for G03/G04 core development scope.** PR #8 merged as `6e13affd095a10cba06e67d07d832ab54690f504` following the owner's explicit completion request and technical review. This is not independent human finance/security sign-off, production acceptance or deployment.
+
+- Final reviewed code head: `4ab7242c8d2f1f86c0baa0a16af62621372efaa6`; [CI job 156124364540](https://github.com/ruhulaminrevens/RAR-SaaS-OS/actions/runs/50597371885/job/156124364540) SUCCESS: typecheck, 18/18 unit, **167/167 PostgreSQL**, web build, **28/28 browser**, dependency audit 0 vulnerabilities, S002 PostgreSQL spike.
+- The previous head's 166/166 report is historical. Run 50597200958 initially had 166/167 because the new regression used a storekeeper without reversal permission. Re-ran with an authorized owner and separate finance checker without weakening permissions; final CI succeeded.
+- Initial thresholds confirmed: journal >= 100,000 and stock adjustment >= 50,000 in company base currency (inclusive, gross/absolute value). Owner or finance controller proposes; distinct authorized checker approves changes; ordinary accountant cannot change them; audit old/new and fail closed.
+- Large reversals and originals subject to approval require an independent checker. Migration 0012 records original policy at posting, applies the stricter original/current requirement, matches exact approved document/date/reason and checker scope. Legacy journal rows without a snapshot fail closed. Shared API/DB rule and focused regression cover all three engine paths, threshold disable and mismatched action.
+- Reversed numbers remain permanently reserved. Corrections require new identity/reference; prior posting and reversal remain immutable and linked. No duplicate replay.
+- All remaining production-only exclusions and NOT_RUN items below remain open, including warehouse-user scope, lot/expiry, partial receipts/after-dispatch corrections, tax/bank/WIP, RAR scan, SBOM, G08 load, DR and independent human review. S300/S310 remain planned pending specific owner authorization. No production migration/deployment.
+
+The report below records the earlier December 15 review and evidence; the closure above supersedes its historical HOLD, pending reviewer and merge-request statements.
+
 Status: **REVIEW / HOLD — the finance owner's review of PR #8 (2026-12-15) asked for defect fixes, approval
 controls and a full regression before Phase 2 closure is considered. This revision implements them (see
 "Owner review of PR #8: decisions and implementation").** Nothing merged, deployed or released by this report.

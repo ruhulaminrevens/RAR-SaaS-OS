@@ -4,7 +4,7 @@
 
 একটি modular, multi-tenant Business WorkSuite — যেখানে ERP, Accounting, Inventory, CRM, HRM, Manufacturing, POS, eCommerce, Automation এবং AI একই নিরাপদ platform-এর মাধ্যমে পরিচালিত হবে। প্রতিটি প্রতিষ্ঠান নিজের business type অনুযায়ী module, workflow ও access configure করতে পারবে।
 
-> **Development status:** Specification 1.0 approved · Phase 1 accepted · Phase 2 core implementation merged through S230 · S290 finance acceptance **REVIEW / HOLD** · কোনো application release বা deployment হয়নি।
+> **Development status:** Specification 1.0 approved · Phase 1 accepted · Phase 2 core (S200–S290) **ACCEPTED / MERGED** · কোনো application release বা deployment হয়নি।
 >
 > এই README হলো project overview ও visual roadmap। Approved [Master Blueprint](docs/MASTER_BLUEPRINT.md), ADR, contracts এবং acceptance criteria-ই engineering source of truth। Planned capability-কে implemented ধরে নেওয়া যাবে না।
 
@@ -279,7 +279,7 @@ flowchart TD
 - Idempotency and concurrency controls; duplicate requests must not double-post।
 - Closed periods refuse new posting; authorized reopen with audit।
 - Inventory valuation = GL inventory control balance; AR/AP subledger reconciles by party।
-- S290-এর additional finance controls (threshold change approvals, large reversals, backdated stock guard, anti-source impersonation) **PR #8 review branch-এ** আছে; main-এর অংশ নয়।
+- S290-এর additional finance controls (threshold change approvals, original/current reversal policy snapshot ও exact approval matching, backdated stock guard, anti-source impersonation) **PR #8-এর মাধ্যমে merged**। Reversed document/source number permanently reserved; correction gets a new linked reference।
 
 ### One synthetic reference case (S230, BDT, no tax)
 
@@ -332,14 +332,14 @@ Future offline/hybrid: scoped local drafts/cache, device registry, operation IDs
 
 ## ৮. Development roadmap
 
-Snapshot verified against `main` at `80f351b` and open PR #8 head `cd18c7d` on 2026-12-20। Status here is a snapshot, not a live deployment monitor.
+Snapshot verified against `main` merge `6e13aff` and PR #8 tested head `4ab7242` on 2026-12-20। Status here is a snapshot, not a live deployment monitor.
 
 ```mermaid
 flowchart TD
     P0["P0: Specification / adoption"] --> P1["P1: Foundation — accepted"]
-    P1 --> P2["P2: Shared engines — S290 review hold"]
-    P2 --> G{"Owner acceptance and merge?"}
-    G -->|Pending| H["Resolve / review evidence"]
+    P1 --> P2["P2: Shared engines — accepted"]
+    P2 --> G{"Owner authorizes P3?"}
+    G -->|Pending| H["Wait for explicit P3 scope approval"]
     H --> G
     G -->|Approved| P3["P3: ERP finance"]
     P1 --> P4["P4: WorkSuite"]
@@ -358,8 +358,8 @@ flowchart TD
     P9 --> P10
     classDef accepted fill:#d1fae5,stroke:#15803d,color:#14532d
     classDef review fill:#fef3c7,stroke:#b45309,color:#78350f
-    class P1 accepted
-    class P2,G,H review
+    class P1,P2 accepted
+    class G,H review
 ```
 
 Diagram simplified: hard task dependencies and required approvals are specified in [Engineering backlog](docs/ENGINEERING_BACKLOG.md), not implied by arrows.
@@ -368,7 +368,7 @@ Diagram simplified: hard task dependencies and required approvals are specified 
 |---|---|---|
 | P0 | S000–S003 scope, framework adoption, engine validation, existing-system discovery | Spec approved; adoption and PostgreSQL proof done; discovery/hosting/review decisions still open |
 | P1 | S100–S190 foundation, isolation, identity, settings, approvals, audit/outbox | **Accepted** · [PR #2](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/2), [#3](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/3), [#4](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/4) merged |
-| P2 | S200 master data · S210 accounting · S220 inventory · S230 posting · S290 gate | **Core merged** ([#5](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/5), [#6](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/6), [#7](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/7)); S290 [PR #8](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/8) **Review/Hold** |
+| P2 | S200 master data · S210 accounting · S220 inventory · S230 posting · S290 gate | **Accepted for G03/G04 core development** · [#5](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/5), [#6](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/6), [#7](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/7), [#8](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/8) merged |
 | P3 | S300 Purchase · S310 Sales · S320 Cash/Bank · S330 Tax/Finance · S340 BI · S390 pilot | Planned; starts only with owner authorization after S290 |
 | P4 | S400–S490 CRM, HR, payroll, projects, helpdesk, document/assets | Planned |
 | P5 | S500–S590 POS, online store, payment/courier/portals | Planned |
@@ -380,17 +380,17 @@ Diagram simplified: hard task dependencies and required approvals are specified 
 
 ### Latest acceptance evidence (recorded, not rerun for README)
 
-| Evidence | P1 / S190 accepted | P2 / S290 PR #8 (unmerged) |
+| Evidence | P1 / S190 accepted | P2 / S290 PR #8 (accepted core) |
 |---|---:|---:|
 | Unit tests | 18/18 | 18/18 |
-| PostgreSQL integration | 74/74 | 166/166 |
+| PostgreSQL integration | 74/74 | 167/167 |
 | Browser regression | 17/17 | 28/28 |
 | npm audit | 0 vulnerabilities | 0 vulnerabilities |
-| CI | Green at P1 merge | [Green at cd18c7d](https://github.com/ruhulaminrevens/RAR-SaaS-OS/actions/runs/49484630926/job/152336222944) |
+| CI | Green at P1 merge | [Green at 4ab7242](https://github.com/ruhulaminrevens/RAR-SaaS-OS/actions/runs/50597371885/job/156124364540) |
 
-S290 report-এর reworked invariant test: 4 seeds × 6 parallel workers × 40 attempts = 960 attempts; one outcome each, exact TB and stock/GL reconciliation, AR/AP party checks and replay unchanged। PR report অনুযায়ী evidence pass হলেও **finance owner acceptance pending**। RAR scan, SBOM, full G08 load, disaster recovery, independent finance/security review এখনও NOT_RUN/pending; warehouse scope, lot/expiry, partial transfer receipt and after-dispatch correction, tax/bank/WIP production dependencies remain open।
+S290 report-এর reworked invariant test: 4 seeds × 6 parallel workers × 40 attempts = 960 attempts; one outcome each, exact TB and stock/GL reconciliation, AR/AP party checks and replay unchanged। Technical review and owner-authorized core acceptance complete; additionally the new reversal-policy regression passed (including original controls after threshold changes). **Production acceptance নয়**। RAR scan, SBOM, full G08 load, disaster recovery, independent finance/security review এখনও NOT_RUN/pending; warehouse scope, lot/expiry, partial transfer receipt and after-dispatch correction, tax/bank/WIP production dependencies remain open।
 
-[P1 acceptance report](docs/phase1/S190_FOUNDATION_ACCEPTANCE.md) · [S290 report at reviewed PR revision](https://github.com/ruhulaminrevens/RAR-SaaS-OS/blob/cd18c7de93a5156f70c2e2a67fdf07aa95a9f842/docs/phase2/S290_CORE_ENGINE_ACCEPTANCE.md)
+[P1 acceptance report](docs/phase1/S190_FOUNDATION_ACCEPTANCE.md) · [S290 acceptance report](docs/phase2/S290_CORE_ENGINE_ACCEPTANCE.md)
 
 ## ৯. Engineering and release gates
 
@@ -494,4 +494,4 @@ without explicit scope-specific approval.
 Checkpoint: base/head, changed files, tests, blockers, PR and next safe action.
 ```
 
-**Next safe step:** finance owner reviews [S290 / PR #8](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/8) at its current head, confirms evidence and authorizes merge/Phase 2 closure if satisfied। S300 Purchase / S310 Sales শুরু হবে শুধু পরবর্তী অনুমোদনে।
+**Next safe step:** Phase 2 core accepted; [PR #8](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/8) merged. S300 Purchase / S310 Sales শুরু হবে শুধু পরবর্তী owner authorization-এ। কোনো staging বা production deployment অনুমোদিত নয়।

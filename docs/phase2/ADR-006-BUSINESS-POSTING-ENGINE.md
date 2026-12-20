@@ -38,5 +38,5 @@ likely. The reference scenario in `docs/BUSINESS_WORKFLOWS.md` must reconcile ex
 - S300+ documents need only map their lines to an event; posting rules stay in one place and are covered by
   the S230 fixture.
 - A reversed source stays taken (replay returns the reversed posting); a corrected document gets a new
-  source reference (for example `GRN-0001-R1`). Owner may decide otherwise.
+  source reference (for example `GRN-0001-R1`). Owner confirmed this permanent-reservation policy at S290 closure (2026-12-20, PR #8); exact replay remains idempotent.
 - Tax, FX, price variances and landed cost are not part of S230; they extend the event with more finance lines.

@@ -1,34 +1,13 @@
 # Project checkpoint — RAR SaaS OS
-- Status: ACTIVE (Phase 1 merged and accepted; Phase 2 S200/S210 in review, nothing deployed)
-- Updated UTC: 2026-12-14
-- Repository / default branch: ruhulaminrevens/RAR-SaaS-OS / main (30d07d0)
-- Task IDs / owner: S001–S190 merged (PR #2, #3, #4); S200+S210 in review / Ruhul
-- Work branch: ai/S200-S210-master-data-accounting (base main 30d07d0)
-- Framework: RAR AI Project OS v3.0.0 @ 459ac1809e8e5d45ff563814381e5151d32b6a74, profile node, risk critical
-- Stack: ADR-001 ACCEPTED 2026-12-14 — Fastify 5 + TypeScript + plain SQL (pg) + PostgreSQL 16 RLS; React 19 + Vite
-- Current objective: owner review of the S200/S210 PR
 
-## Completed / verified
-- S001 adoption applied with the CLI; S002 real PostgreSQL validation 19/19.
-- S100 scaffold, login, multi-company workspace, dashboard.
-- S110 company-level isolation, jobs/outbox/files, least-privilege roles; S120 MFA, invitations, reset, maker-checker, device sessions, shared rate limits; S130 settings, templates, module entitlements, search, notifications; S140 approval engine, audit hash chain.
-- S190: unit 18/18, PostgreSQL 74/74, browser 17/17, npm audit 0, RAR scan high 0 (docs/phase1/S190_FOUNDATION_ACCEPTANCE.md). ACCEPTED by owner 2026-12-14 for the applicable P1 scope.
-- S200 master data and S210 accounting core on branch (REVIEW): PostgreSQL 111/111, browser 24/24, unit 18/18, npm audit 0 (docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md; ADR-003, ADR-004 proposed).
-
-## Pending / dependencies
-Named reviewers (S000), hosting cost approval (ADR-002), mail provider decision, SBOM tool, upload malware scanning (S440), load test, visual_qa/impeccable_qa, independent security review, S003 discovery. S220 inventory waits for the S200/S210 merge.
-
-## Tests and evidence
-docs/phase0/S002_PG_VALIDATION.md, docs/phase1/S100_FOUNDATION.md, docs/phase1/S190_FOUNDATION_ACCEPTANCE.md, docs/phase1/evidence/, docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md, docs/phase2/evidence/. CI runs typecheck, unit, PostgreSQL, build, browser regression, npm audit, S002 spike.
-
-## Production / rollback
-No deployment authorized or performed. Rollback = close the PR; migrations 0006/0007 are forward-only and only applied to disposable databases.
-
-## Blockers / risks
-None technical. Open risks listed in the S200/S210 report (approval threshold authority, reversals without maker-checker, balance query at scale).
-
-## Next safe action
-Owner reviews the S200/S210 PR. Merge, deploy or S220 only with explicit owner authorization.
-
-## Handoff
-Branch ai/S200-S210-master-data-accounting pushed to origin; see the PR.
+- Status: ACTIVE — Phase 1 and Phase 2 core accepted; S300/S310 planned, nothing deployed.
+- Updated: 2026-12-20 (Asia/Dhaka).
+- Repo / default branch: ruhulaminrevens/RAR-SaaS-OS / main; S290 merge `6e13affd095a10cba06e67d07d832ab54690f504`.
+- Task IDs / owner: S200/S210/S220/S230/S290 accepted for core scope / Ruhul; PRs #5–#8 merged. README PR #9 merged earlier.
+- Framework: adopted RAR AI Project OS v3.0.0 @ 459ac1809e8e, node / critical risk. No framework upgrade.
+- Final tested code: `4ab7242c8d2f1f86c0baa0a16af62621372efaa6`; [CI](https://github.com/ruhulaminrevens/RAR-SaaS-OS/actions/runs/50597371885/job/156124364540) green: 18/18 unit, 167/167 PostgreSQL, 28/28 browser, typecheck/build/audit (0 vulnerabilities)/S002 spike pass.
+- Changes: S290 FIFO mirror-layer fix (0010), verified engine sources and backdating/reversal/threshold controls (0011), original reversal-policy snapshot and approved document/date/reason/checker match (0012), API rule and DB regression.
+- Owner decisions: inclusive journal 100,000 and adjustment 50,000 company-base-currency defaults; threshold change only owner/finance controller proposal + distinct checker; applicable original/current reversal approval; permanent reversed identity, new corrected reference. 
+- Open risks / NOT_RUN: per-user warehouse scope, lot/expiry, partial receipt and post-dispatch corrections, bank/tax/party settlement matching and WIP; RAR scan, SBOM, full G08 load, DR, independent finance/security review. Production approval NOT_RUN; no deploy or production data.
+- Next safe action: verify current main and CI; owner separately authorizes S300 Purchase / S310 Sales. Do not bypass S290 contract or production gates.
+- Evidence: [S290 report](../docs/phase2/S290_CORE_ENGINE_ACCEPTANCE.md), [PR #8](https://github.com/ruhulaminrevens/RAR-SaaS-OS/pull/8); history in [checkpoint](../docs/CHECKPOINT.md).
