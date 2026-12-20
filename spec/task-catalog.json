@@ -110,8 +110,9 @@
         "S190"
       ],
       "acceptance": "Canonical master, decimal/rounding tests",
-      "status": "REVIEW",
-      "evidence": "docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md"
+      "status": "ACCEPTED",
+      "evidence": "docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md",
+      "acceptanceNote": "Accepted for Phase 2 G03/G04 core development on 2026-12-20, owner-authorized PR #8 merge 6e13aff; tested code 4ab7242, CI 50597371885 success. Production-only gaps and NOT_RUN items remain open; no deploy."
     },
     {
       "id": "S210",
@@ -121,8 +122,9 @@
         "S190"
       ],
       "acceptance": "Concurrent/duplicate/closed-period tests and TB",
-      "status": "REVIEW",
-      "evidence": "docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md"
+      "status": "ACCEPTED",
+      "evidence": "docs/phase2/S200_S210_MASTER_DATA_ACCOUNTING.md",
+      "acceptanceNote": "Accepted for Phase 2 G03/G04 core development on 2026-12-20, owner-authorized PR #8 merge 6e13aff; tested code 4ab7242, CI 50597371885 success. Production-only gaps and NOT_RUN items remain open; no deploy."
     },
     {
       "id": "S220",
@@ -133,8 +135,9 @@
         "S210"
       ],
       "acceptance": "Valuation/negative stock/concurrency tests",
-      "status": "REVIEW",
-      "evidence": "docs/phase2/S220_INVENTORY.md"
+      "status": "ACCEPTED",
+      "evidence": "docs/phase2/S220_INVENTORY.md",
+      "acceptanceNote": "Accepted for Phase 2 G03/G04 core development on 2026-12-20, owner-authorized PR #8 merge 6e13aff; tested code 4ab7242, CI 50597371885 success. Production-only gaps and NOT_RUN items remain open; no deploy."
     },
     {
       "id": "S230",
@@ -144,8 +147,9 @@
         "S220"
       ],
       "acceptance": "Fixture reconciles exact amounts and replay",
-      "status": "REVIEW",
-      "evidence": "docs/phase2/S230_POSTING_FIXTURES.md"
+      "status": "ACCEPTED",
+      "evidence": "docs/phase2/S230_POSTING_FIXTURES.md",
+      "acceptanceNote": "Accepted for Phase 2 G03/G04 core development on 2026-12-20, owner-authorized PR #8 merge 6e13aff; tested code 4ab7242, CI 50597371885 success. Production-only gaps and NOT_RUN items remain open; no deploy."
     },
     {
       "id": "S290",
@@ -155,8 +159,9 @@
         "S230"
       ],
       "acceptance": "Finance owner review, P2 gate",
-      "status": "REVIEW",
-      "evidence": "docs/phase2/S290_CORE_ENGINE_ACCEPTANCE.md"
+      "status": "ACCEPTED",
+      "evidence": "docs/phase2/S290_CORE_ENGINE_ACCEPTANCE.md",
+      "acceptanceNote": "Accepted for Phase 2 G03/G04 core development on 2026-12-20, owner-authorized PR #8 merge 6e13aff; tested code 4ab7242, CI 50597371885 success. Production-only gaps and NOT_RUN items remain open; no deploy."
     },
     {
       "id": "S300",
