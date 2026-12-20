@@ -144,8 +144,20 @@ export async function postBusinessEvent(core: Core, c: pg.PoolClient, req: Fasti
   return res;
 }
 
+/**
+ * S300/S310: document modules may refuse or prepare the reversal of their postings (for example a bill whose goods
+ * were already returned against it). The guard runs inside the reversal transaction, on the direct path and on the
+ * approved-request path alike, and may lock the document rows it checks.
+ */
+export type ReversalGuard = (c: pg.PoolClient, posting: { id: string; sourceRef: string }) => Promise<void>;
+const reversalGuards = new Map<string, ReversalGuard>();
+export function registerReversalGuard(sourceType: string, fn: ReversalGuard) { reversalGuards.set(sourceType, fn); }
+
 /** Reverses a posting: stock at the original values and the journal (ledger_reverse), in one transaction. */
 export async function reverseBusinessPosting(core: Core, c: pg.PoolClient, req: FastifyRequest | null, id: string, on: string | null, reason: string) {
+  const src = (await c.query<{ source_type: string; source_ref: string }>('SELECT source_type, source_ref FROM business_postings WHERE id = $1', [id])).rows[0];
+  const guard = src && reversalGuards.get(src.source_type);
+  if (guard) await guard(c, { id, sourceRef: src.source_ref });
   const journalId = (await db(() => c.query<{ j: string | null }>('SELECT business_posting_reverse($1, $2, $3) AS j', [id, on, reason]))).rows[0]!.j;
   let reversal: { id: string; voucherNo: string } | null = null;
   if (journalId) {

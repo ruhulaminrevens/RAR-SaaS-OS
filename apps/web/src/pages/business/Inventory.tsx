@@ -8,18 +8,18 @@ import { fmtDate, useLoad } from '../../lib/useLoad.ts';
 import { Feedback, History, Pager, randomKey, today, useAction, type Paged } from './ui.tsx';
 
 interface Warehouse { id: string; code: string; name: string; branchId: string | null; branchCode: string | null; address: string | null; state: string; version: number; stockValue: string; itemsInStock: number }
-interface Item { id: string; sku: string; name: string; baseUomId: string; baseUom: string; valuationMethod: string | null; configured: boolean; uoms: { id: string; code: string }[] | null }
+export interface Item { id: string; sku: string; name: string; baseUomId: string; baseUom: string; valuationMethod: string | null; configured: boolean; uoms: { id: string; code: string }[] | null }
 
 const STATE_LABEL: Record<string, string> = { draft: 'Draft', pending_approval: 'Waiting for approval', posted: 'Posted', reversed: 'Reversed', in_transit: 'In transit', received: 'Received', active: 'Active', released: 'Released', expired: 'Expired' };
 const REASONS: [string, string][] = [['opening', 'Opening stock'], ['count', 'Stock count difference'], ['found', 'Stock found'], ['damage', 'Damaged'], ['expiry', 'Expired'], ['loss', 'Lost or stolen'], ['other', 'Other']];
 const KIND_LABEL: Record<string, string> = { opening: 'Opening', adjustment_in: 'Adjustment in', adjustment_out: 'Adjustment out', transfer_out: 'Transfer out', transfer_in: 'Transfer in', reversal_in: 'Reversal in', reversal_out: 'Reversal out' };
-const qty = (s: string | null | undefined) => (s === null || s === undefined ? '—' : s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
+export const qty = (s: string | null | undefined) => (s === null || s === undefined ? '—' : s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
 
 function useWarehouses() {
   const { data } = useLoad<{ items: Warehouse[] }>('/inventory/warehouses?state=active');
   return data?.items ?? null;
 }
-function WarehouseSelect({ id, label, value, onChange, all }: { id: string; label: string; value: string; onChange: (v: string) => void; all?: boolean }) {
+export function WarehouseSelect({ id, label, value, onChange, all }: { id: string; label: string; value: string; onChange: (v: string) => void; all?: boolean }) {
   const list = useWarehouses();
   return (
     <label htmlFor={id}>{label}
@@ -32,7 +32,7 @@ function WarehouseSelect({ id, label, value, onChange, all }: { id: string; labe
 }
 
 /** Search-as-you-type item picker (SKU, name or barcode). */
-function ItemPicker({ value, onChange, label = 'Item' }: { value: Item | null; onChange: (i: Item | null) => void; label?: string }) {
+export function ItemPicker({ value, onChange, label = 'Item' }: { value: Item | null; onChange: (i: Item | null) => void; label?: string }) {
   const [q, setQ] = useState('');
   const { data } = useLoad<{ items: Item[] }>(`/inventory/items?q=${encodeURIComponent(q)}`);
   const options = [...(value && !data?.items.some((i) => i.id === value.id) ? [value] : []), ...(data?.items ?? [])];
