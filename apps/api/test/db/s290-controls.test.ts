@@ -221,6 +221,80 @@ describe('reversals at or above the threshold need an independent approver', () 
   });
 });
 
+describe('reversal policy survives later threshold changes and binds the approved action', () => {
+  it('retains original journal, adjustment and business-posting controls after both thresholds are disabled', async () => {
+    const owner = await as('owner@demo.example');
+    const accountant = await as('accountant@demo.example');
+    const finance = await as('finance@demo.example');
+    const keeper = await as('storekeeper@demo.example');
+
+    const created = await accountant.post('/api/v1/accounting/journals', { date: '2026-11-27', narration: 'Original approved journal', lines: [{ accountId: acc['1110'], debit: '150000' }, { accountId: acc['3100'], credit: '150000' }] });
+    const jid = created.json().id as string;
+    const pending = (await accountant.post(`/api/v1/accounting/journals/${jid}/actions/post`)).json();
+    expect(pending.state).toBe('pending_approval');
+    expect((await owner.post(`/api/v1/approvals/${pending.approvalId}/actions/decide`, { decision: 'approve' })).statusCode).toBe(200);
+    await env.worker.drain();
+    expect((await owner.get(`/api/v1/accounting/journals/${jid}`)).json().state).toBe('posted');
+
+    const variant = await newItem('weighted_average');
+    const adjustment = (await keeper.post('/api/v1/inventory/adjustments', { warehouseId: wh.MAIN, date: '2026-11-27', reason: 'found', narration: 'Original approved adjustment', lines: [{ variantId: variant, quantity: '100', unitCost: '600' }] })).json();
+    const adjPending = (await keeper.post(`/api/v1/inventory/adjustments/${adjustment.id}/actions/post`)).json();
+    expect(adjPending.state).toBe('pending_approval');
+    await owner.post(`/api/v1/approvals/${adjPending.approvalId}/actions/decide`, { decision: 'approve' });
+    await env.worker.drain();
+    expect((await owner.get(`/api/v1/inventory/adjustments/${adjustment.id}`)).json().state).toBe('posted');
+
+    const businessVariant = await newItem('fifo');
+    const posting = await receipt(businessVariant, wh.CTG!, '2026-11-27', '2000', '60');
+    const adjJournal = (await env.admin.query('SELECT journal_id FROM app.stock_adjustments WHERE id = $1', [adjustment.id])).rows[0].journal_id;
+    expect((await env.admin.query('SELECT reversal_approval_required_at_post AS need FROM app.journals WHERE id = ANY($1::uuid[])', [[jid, adjJournal, posting.journalId]])).rows.map((r) => r.need)).toEqual([true, true, true]);
+
+    const accountId = (await env.admin.query('SELECT adjustment_account_id id FROM app.inventory_settings WHERE company_id = $1', [env.ids.DDL])).rows[0].id;
+    const setThresholds = async (journal: string | null, adjustment: string | null) => {
+      const a = await owner.put('/api/v1/accounting/settings', { journalApprovalThreshold: journal });
+      const b = await owner.put('/api/v1/inventory/settings', { adjustmentAccountId: accountId, adjustmentApprovalThreshold: adjustment });
+      expect(a.statusCode, a.body).toBe(202);
+      expect(b.statusCode, b.body).toBe(202);
+      for (const id of [a.json().approvalId, b.json().approvalId]) {
+        expect((await finance.post(`/api/v1/approvals/${id}/actions/decide`, { decision: 'approve' })).json().state).toBe('approved');
+      }
+      await env.worker.drain();
+      expect(await state(a.json().approvalId)).toBe('executed');
+      expect(await state(b.json().approvalId)).toBe('executed');
+    };
+
+    await setThresholds(null, null);
+    try {
+      expect(await message(inScope((c) => c.query("SELECT ledger_reverse($1, '2026-11-28', 'Unapproved reversal')", [jid]), 'accountant@demo.example'))).toMatch(/REVERSAL_NEEDS_APPROVAL/);
+      expect(await message(inScope(async (c) => {
+        await c.query("SELECT stock_adjustment_reverse($1, '2026-11-28', 'Unapproved reversal')", [adjustment.id]);
+        await c.query("SELECT ledger_reverse($1, '2026-11-28', 'Unapproved reversal')", [adjJournal]);
+      }))).toMatch(/REVERSAL_NEEDS_APPROVAL/);
+      expect(await code(inScope((c) => reverseBusinessPosting(core, c, null, posting.postingId, '2026-11-28', 'Unapproved reversal')))).toBe('reversal_needs_approval');
+
+      const jr = await accountant.post(`/api/v1/accounting/journals/${jid}/actions/reverse`, { date: '2026-11-28', reason: 'Approved correction' });
+      expect(jr.statusCode).toBe(202);
+      const ar = await keeper.post(`/api/v1/inventory/adjustments/${adjustment.id}/actions/reverse`, { date: '2026-11-28', reason: 'Approved count correction' });
+      expect(ar.statusCode).toBe(202);
+      const pr = await inScope((c) => reverseOrRequestBusinessPosting(core, c, null, posting.postingId, '2026-11-28', 'Approved receipt correction'));
+      expect(pr).toMatchObject({ state: 'pending_approval' });
+
+      // The approved request cannot be repurposed by the checker (different date or reason), or by the maker.
+      expect((await owner.post(`/api/v1/approvals/${jr.json().approvalId}/actions/decide`, { decision: 'approve' })).json().state).toBe('approved');
+      expect(await message(inScope((c) => c.query("SELECT ledger_reverse($1, '2026-11-28', 'Different reason')", [jid])))).toMatch(/REVERSAL_NEEDS_APPROVAL/);
+      expect(await message(inScope((c) => c.query("SELECT ledger_reverse($1, '2026-11-29', 'Approved correction')", [jid])))).toMatch(/REVERSAL_NEEDS_APPROVAL/);
+      expect(await message(inScope((c) => c.query("SELECT ledger_reverse($1, '2026-11-28', 'Approved correction')", [jid]), 'accountant@demo.example'))).toMatch(/REVERSAL_NEEDS_APPROVAL/);
+      await owner.post(`/api/v1/approvals/${ar.json().approvalId}/actions/decide`, { decision: 'approve' });
+      const postingApproval = (pr as { approvalId: string }).approvalId;
+      await accountant.post(`/api/v1/approvals/${postingApproval}/actions/decide`, { decision: 'approve' });
+      await env.worker.drain();
+      for (const id of [jr.json().approvalId, ar.json().approvalId, postingApproval]) expect(await state(id)).toBe('executed');
+    } finally {
+      await setThresholds('100000', '50000');
+    }
+  });
+});
+
 describe('approval thresholds change only through an independent approval', () => {
   const threshold = async () => (await env.admin.query('SELECT journal_approval_threshold::text t FROM app.companies WHERE id = $1', [env.ids.DDL])).rows[0].t as string | null;
   const stockThreshold = async () => (await env.admin.query('SELECT adjustment_approval_threshold::text t FROM app.inventory_settings WHERE company_id = $1', [env.ids.DDL])).rows[0].t as string | null;
