@@ -3,11 +3,11 @@
 import type { FastifyInstance } from 'fastify';
 import { applyChartTemplate, CHART_TEMPLATES, createFiscalYear } from '@rar/db';
 import type { Core, WorkCtx } from '../../core/core.ts';
-import { dec, fromUnits, optDec, toUnits } from '../../lib/decimal.ts';
+import { cmp, dec, fromUnits, optDec, toUnits } from '../../lib/decimal.ts';
 import { Problem, domain, invalid, notFound, stale } from '../../lib/problem.ts';
 import { int, optStr, str, uuid } from '../../lib/validate.ts';
 import { body, bool, date, diff, history, idParam, ifMatch, oneOf, optDate, optUuid, paging, query, search } from '../masterdata/common.ts';
-import { baseCurrency, createJournal, currencyOf, db, parseJournal, postJournal, replaceDraft, totals } from './engine.ts';
+import { baseCurrency, createJournal, currencyOf, db, parseJournal, postJournal, replaceDraft, requestReversal, requestThresholdChange, reversalNeedsApproval, totals } from './engine.ts';
 
 const CODE = /^[0-9A-Z][0-9A-Z-]{0,19}$/;
 const ACCOUNT = `a.id, a.code, a.name, a.group_id AS "groupId", a.nature, a.control_kind AS "controlKind", a.allow_manual AS "allowManual",
@@ -215,14 +215,17 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
     await core.audit(w.c, req, 'exchange-rate.create', `exchange-rate:${r.id}`, { currency, date: r.date, rate: r.rate });
     reply.code(201); return r;
   }));
-  app.put('/api/v1/accounting/settings', async (req) => core.inWorkspace(req, async (w) => {
+  app.put('/api/v1/accounting/settings', async (req, reply) => core.inWorkspace(req, async (w) => {
     w.require('accounting.settings.manage');
     const b = body(req);
     const threshold = optDec(b.journalApprovalThreshold, 'journalApprovalThreshold', { scale: 4 });
     const before = await baseCurrency(w.c);
-    await w.c.query('UPDATE companies SET journal_approval_threshold = $1 WHERE id = current_company()', [threshold]);
-    await core.audit(w.c, req, 'ledger.settings', `company:${w.scope.companyId}`, { journalApprovalThreshold: { from: before.threshold, to: threshold } });
-    return { journalApprovalThreshold: threshold };
+    const same = (before.threshold === null && threshold === null) || (before.threshold !== null && threshold !== null && cmp(before.threshold, threshold, 4) === 0);
+    if (same) return { journalApprovalThreshold: before.threshold, state: 'unchanged' };
+    // S290: thresholds change only through an independent approval; only finance controllers/owners may propose
+    w.require('finance-controls.thresholds.propose');
+    reply.code(202);
+    return { journalApprovalThreshold: before.threshold, ...(await requestThresholdChange(core, w.c, req, 'journal', before.threshold, threshold)) };
   }));
 
   // ---- fiscal years, periods, closing -------------------------------------------------------------
@@ -390,7 +393,7 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
     return { reversalId: rid, voucherNo: rv.voucher_no, totalBase: rv.total_base, reason };
   };
 
-  app.post('/api/v1/accounting/journals/:id/actions/reverse', async (req) => core.inWorkspace(req, async (w) => {
+  app.post('/api/v1/accounting/journals/:id/actions/reverse', async (req, reply) => core.inWorkspace(req, async (w) => {
     w.require('accounting.journal-vouchers.reverse');
     const id = idParam(req);
     // S220: a stock document's journal is reversed together with its stock movements, in Inventory
@@ -398,7 +401,14 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
     if (src?.source_type === 'inventory') throw domain('engine_journal', 'Journals created by another module are corrected in that module', 'Reverse the stock document in Inventory');
     // S230: business postings (purchase, sales, cash, manufacturing) are reversed through their own document
     if (src?.source_type === 'posting') throw domain('engine_journal', 'Journals created by another module are corrected in that module', 'Reverse the source document');
-    const r = await reverse(w, id, body(req));
+    const b = body(req);
+    // S290: at or above the approval threshold a reversal needs an independent approver (ledger_reverse enforces it)
+    if ((await reversalNeedsApproval(w.c, id)).need) {
+      const reason = str(b.reason, 'reason', { max: 300, min: 3 });
+      reply.code(202);
+      return requestReversal(core, w.c, req, 'ledger.journal-reverse', id, { journalId: id, date: optDate(b.date, 'date'), reason }, 'journal');
+    }
+    const r = await reverse(w, id, b);
     await core.audit(w.c, req, 'journal.reverse', `journal:${id}`, r);
     await core.audit(w.c, req, 'journal.post', `journal:${r.reversalId}`, { voucherNo: r.voucherNo, reversalOf: id });
     await core.emit(w.c, 'ledger.journal.reversed', { journalId: id, reversalId: r.reversalId });

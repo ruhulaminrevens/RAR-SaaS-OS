@@ -1,0 +1,149 @@
+{
+  "suite": "S190 + S200/S210 + S220 browser regression",
+  "at": "2026-12-15T04:07:49.616Z",
+  "browser": "chromium chromium",
+  "passed": 28,
+  "failed": 0,
+  "results": [
+    {
+      "name": "login, choose company, dashboard",
+      "status": "PASS",
+      "ms": 1042
+    },
+    {
+      "name": "wrong password shows an error and no session",
+      "status": "PASS",
+      "ms": 294
+    },
+    {
+      "name": "command palette (Ctrl+K) finds and opens a page",
+      "status": "PASS",
+      "ms": 264
+    },
+    {
+      "name": "company settings save with optimistic locking",
+      "status": "PASS",
+      "ms": 251
+    },
+    {
+      "name": "module catalog refuses a module with missing dependencies",
+      "status": "PASS",
+      "ms": 169
+    },
+    {
+      "name": "multi-tab: switching company in one tab pauses the other",
+      "status": "PASS",
+      "ms": 447
+    },
+    {
+      "name": "invite a viewer; the new person registers from the link",
+      "status": "PASS",
+      "ms": 1282
+    },
+    {
+      "name": "maker-checker: privileged invite waits for a second admin and runs after approval",
+      "status": "PASS",
+      "ms": 1326
+    },
+    {
+      "name": "S200: create a customer, find it, set up company credit terms and see its history",
+      "status": "PASS",
+      "ms": 758
+    },
+    {
+      "name": "S200: create a product, add a barcode with check digit validation and find it by scanning",
+      "status": "PASS",
+      "ms": 735
+    },
+    {
+      "name": "S200: import preview flags bad rows and nothing is written",
+      "status": "PASS",
+      "ms": 304
+    },
+    {
+      "name": "S210: journal editor shows exact totals, refuses an unbalanced post, then posts with a voucher number",
+      "status": "PASS",
+      "ms": 840
+    },
+    {
+      "name": "S210: posted journal is reversed, and the trial balance stays balanced",
+      "status": "PASS",
+      "ms": 549
+    },
+    {
+      "name": "S210 maker-checker: a large journal waits for an independent approver, then posts",
+      "status": "PASS",
+      "ms": 9426
+    },
+    {
+      "name": "S210: closing a period blocks posting into it; reopening needs a reason",
+      "status": "PASS",
+      "ms": 650
+    },
+    {
+      "name": "S220: opening stock shows exact totals, posts an inventory journal and appears in availability and the stock ledger",
+      "status": "PASS",
+      "ms": 510
+    },
+    {
+      "name": "S220: reserved stock cannot be issued; the refused post stays a draft with the reason",
+      "status": "PASS",
+      "ms": 425
+    },
+    {
+      "name": "S220: a transfer is dispatched at cost, stays in the valuation while in transit, then is received",
+      "status": "PASS",
+      "ms": 661
+    },
+    {
+      "name": "S220 maker-checker: a storekeeper adjustment above the threshold waits for the owner, then posts",
+      "status": "PASS",
+      "ms": 3045
+    },
+    {
+      "name": "turn on MFA, then sign-in asks for the code",
+      "status": "PASS",
+      "ms": 1198
+    },
+    {
+      "name": "forgot password: reset link works once and old sessions end",
+      "status": "PASS",
+      "ms": 708
+    },
+    {
+      "name": "notifications bell and alerts page",
+      "status": "PASS",
+      "ms": 180
+    },
+    {
+      "name": "access review verifies the audit chain",
+      "status": "PASS",
+      "ms": 120
+    },
+    {
+      "name": "layout desktop light: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 11951
+    },
+    {
+      "name": "layout mobile light: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 11462
+    },
+    {
+      "name": "layout desktop dark: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 12221
+    },
+    {
+      "name": "layout mobile dark: no horizontal overflow on key screens",
+      "status": "PASS",
+      "ms": 12004
+    },
+    {
+      "name": "no unexpected console errors",
+      "status": "PASS",
+      "ms": 0
+    }
+  ]
+}

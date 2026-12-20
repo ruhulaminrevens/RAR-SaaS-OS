@@ -231,13 +231,24 @@ describe('least-privilege database roles', () => {
       journal_line_dimensions: 'DELETE,INSERT,SELECT',
       // S220 inventory: the stock ledger, layers, balances and reservations are engine-only (rar_stock);
       // DELETE on stock documents is limited to drafts by stock_doc_guard / stock_line_guard
-      warehouses: 'INSERT,SELECT', inventory_settings: 'INSERT,SELECT', stock_balances: 'SELECT', stock_movements: 'SELECT',
+      // S290: inventory_settings only by column (adjustment account); thresholds change via finance_threshold_apply
+      warehouses: 'INSERT,SELECT', inventory_settings: 'SELECT', stock_balances: 'SELECT', stock_movements: 'SELECT',
       stock_cost_layers: 'SELECT', stock_cost_allocations: 'SELECT', stock_reservations: 'SELECT',
       stock_adjustments: 'DELETE,INSERT,SELECT', stock_adjustment_lines: 'DELETE,INSERT,SELECT',
       stock_transfers: 'DELETE,INSERT,SELECT', stock_transfer_lines: 'DELETE,INSERT,SELECT',
       // S230 business postings: written only by business_post / business_posting_reverse (rar_stock)
       business_postings: 'SELECT', business_posting_lines: 'SELECT',
     });
+  });
+
+  it('rar_app cannot write approval thresholds (S290: only an approved finance.threshold-change does)', async () => {
+    const r = await env.admin.query(`SELECT table_name || '.' || column_name || ':' || privilege_type AS g FROM information_schema.column_privileges
+      WHERE grantee = 'rar_app' AND table_schema = 'app' AND privilege_type IN ('INSERT', 'UPDATE')
+        AND (column_name LIKE '%approval_threshold%' OR table_name = 'inventory_settings') ORDER BY 1`);
+    expect(r.rows.map((x) => x.g)).toEqual([
+      'inventory_settings.adjustment_account_id:INSERT', 'inventory_settings.adjustment_account_id:UPDATE',
+      'inventory_settings.company_id:INSERT', 'inventory_settings.tenant_id:INSERT',
+    ]);
   });
 
   it('rar_app cannot touch sessions, password resets, mail or rate limits directly', async () => {

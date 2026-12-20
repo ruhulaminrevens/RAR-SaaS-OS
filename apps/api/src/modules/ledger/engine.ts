@@ -172,8 +172,61 @@ export async function postJournal(core: Core, w: WorkCtx, req: FastifyRequest | 
   return { state: 'pending_approval', approvalId: approval.id, totalBase: res.total_base };
 }
 
+/**
+ * S290: does reversing this journal need an approved, independent request? Same rule as ledger_reverse (which
+ * enforces it): the journal threshold on the original's total, and for a stock adjustment also the stock
+ * threshold on its gross value.
+ */
+export async function reversalNeedsApproval(c: pg.PoolClient, journalId: string): Promise<{ need: boolean; voucherNo: string | null; totalBase: string | null }> {
+  const r = (await c.query<{ voucher_no: string | null; total_base: string | null; need: boolean }>(
+    `SELECT j.voucher_no, j.total_base::text AS total_base,
+            ledger_reversal_needs_approval(j.id) AS need
+       FROM journals j WHERE j.id = $1`, [journalId])).rows[0];
+  // unknown or invisible journal: ledger_reverse reports JOURNAL_NOT_FOUND
+  if (!r) return { need: false, voucherNo: null, totalBase: null };
+  return { need: r.need, voucherNo: r.voucher_no, totalBase: r.total_base };
+}
+
+/** S290: freezes nothing, asks an independent approver; the executor of `kind` performs the reversal. */
+export async function requestReversal(core: Core, c: pg.PoolClient, req: FastifyRequest | null, kind: 'ledger.journal-reverse' | 'inventory.adjustment-reverse' | 'posting.reverse',
+  journalId: string, payload: Record<string, unknown>, what: string) {
+  const info = await reversalNeedsApproval(c, journalId);
+  const base = await baseCurrency(c);
+  const approval = await createApproval(core, c, req as FastifyRequest, {
+    kind, target: `journal:${journalId}`, summary: `Reverse ${what} ${info.voucherNo ?? ''} worth ${base.base_currency} ${info.totalBase ?? '0'}`.slice(0, 300), payload,
+  });
+  await core.audit(c, req, 'reversal.submit', `journal:${journalId}`, { kind, approvalId: approval.id, totalBase: info.totalBase });
+  return { state: 'pending_approval' as const, approvalId: approval.id, totalBase: info.totalBase };
+}
+
+/** S290: applies an approved threshold change (finance_threshold_apply checks the request and the current value). */
+export async function requestThresholdChange(core: Core, c: pg.PoolClient, req: FastifyRequest, setting: 'journal' | 'stock_adjustment', from: string | null, to: string | null) {
+  const base = await baseCurrency(c);
+  const label = setting === 'journal' ? 'journal approval threshold' : 'stock adjustment approval threshold';
+  const approval = await createApproval(core, c, req, {
+    kind: 'finance.threshold-change', target: `company:${setting}-threshold`,
+    summary: `Change the ${label} from ${from === null ? 'none' : `${base.base_currency} ${from}`} to ${to === null ? 'none' : `${base.base_currency} ${to}`}`,
+    payload: { setting, from, to },
+  });
+  await core.audit(c, req, 'threshold.change-requested', `company:${setting}-threshold`, { from, to, approvalId: approval.id });
+  return { state: 'pending_approval' as const, approvalId: approval.id };
+}
+
 /** Maker-checker executor: runs in the approver's scope after approval; posted_by is the approver. */
 export function registerLedgerExecutor(core: Core) {
+  registerExecutor('ledger.journal-reverse', async (c, payload, request) => {
+    const id = String(payload.journalId);
+    const src = (await c.query<{ source_type: string }>('SELECT source_type FROM journals WHERE id = $1', [id])).rows[0];
+    if (!src || !['manual', 'opening'].includes(src.source_type)) throw domain('engine_journal', 'Journals created by another module are corrected in that module');
+    const rid = (await db(() => c.query<{ r: string }>('SELECT ledger_reverse($1, $2, $3) AS r', [id, payload.date ?? null, String(payload.reason)]))).rows[0]!.r;
+    const vno = (await c.query<{ v: string }>('SELECT voucher_no AS v FROM journals WHERE id = $1', [rid])).rows[0]!.v;
+    await core.audit(c, null, 'journal.reverse', `journal:${id}`, { reversalId: rid, voucherNo: vno, reason: payload.reason, approvalId: request.id, requestedBy: request.requestedBy });
+    await core.emit(c, 'ledger.journal.reversed', { journalId: id, reversalId: rid });
+  });
+  registerExecutor('finance.threshold-change', async (c, payload, request) => {
+    const to = (await db(() => c.query<{ v: string | null }>('SELECT finance_threshold_apply($1)::text AS v', [request.id]))).rows[0]!.v;
+    await core.audit(c, null, 'finance.threshold.change', `company:${String(payload.setting)}-threshold`, { setting: payload.setting, from: payload.from, to, approvalId: request.id, requestedBy: request.requestedBy });
+  });
   registerExecutor('ledger.journal-post', async (c, payload, request) => {
     const id = String(payload.journalId);
     const j = (await c.query<{ state: string; approval_request_id: string | null }>('SELECT state, approval_request_id FROM journals WHERE id = $1 FOR UPDATE', [id])).rows[0];
