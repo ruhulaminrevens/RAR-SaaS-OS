@@ -21,7 +21,7 @@ The owner authorized S290 on 2026-12-15 (10:04 Asia/Dhaka). No S300/S310 work is
 |---|---|---|---|
 | Typecheck | `npm run typecheck` | 0 | all workspaces |
 | Unit | `npm test` | 0 | 18/18 |
-| PostgreSQL integration | `npm run test:db` | 0 | **166/166** in 10 files: foundation 24, S110 19, S120 16, S130/S140 16, S200 11, S210 26, S220 20, S230 12, S290 invariants 7, S290 controls 15 |
+| PostgreSQL integration | `npm run test:db` | 0 | **168/168** in 10 files: foundation 24, S110 19, S120 16, S130/S140 16, S200 11, S210 26, S220 20, S230 12, S290 invariants 8, S290 controls 16 |
 | Build | `npm run build` | 0 | web bundle built |
 | Browser regression | `npm run test:e2e` | 0 | **28/28** |
 | Dependency scan | `npm audit` | 0 | 0 vulnerabilities |
@@ -75,6 +75,24 @@ receipt could be refused. Fixed in `packages/db/migrations/0010_s290_fifo_mirror
 same age are merged into one layer (same quantity, value and age). Deterministic regression test "reverses an
 issue that consumed a layer and its re-created twin" fails without the fix (`Already exists`) and passes with it.
 The fix does not catch or swallow unique violations (23505); it removes their cause.
+
+## Follow-up 2026-12-20 (owner closure review)
+- **Migration 0012 (owner):** the reversal guard keeps the original posting-time approval requirement
+  (`journals.reversal_approval_required_at_post`; older journals without it fail closed) and applies any stricter
+  current threshold; the approval must match the exact document, date and reason and be executed in the
+  checker's own scope. Shared rule `ledger_reversal_needs_approval` used by API and database. Test
+  "retains original journal, adjustment and business-posting controls after both thresholds are disabled".
+  CI at `e9cbb74` failed on that test because the storekeeper (no `inventory.adjustments.reverse`) requested
+  the adjustment reversal; fixed in `4ab7242` (owner requests, finance controller approves; CI green). This
+  branch adds two assertions: the owner's own approval is refused (403) and the finance approval is `approved`.
+  No rule changed.
+- **Second defect found by the random run, fixed in migration 0013:** a return posting and the reversal of the
+  issue it returns could deadlock (~1 local run in 10: `deadlock detected`). `business_post` locked stock rows
+  before the returned issue's posting row; `business_posting_reverse` locks them the other way round. Now the
+  posting rows are locked first, in id order. Nothing was booked wrongly before (PostgreSQL aborted one
+  transaction), but a valid action failed. Deterministic regression "a return and the reversal of its issue, at
+  the same time" (15 races) fails 3/3 without 0013 and passes with it; the random invariant file passed 20/20
+  consecutive local runs with 0013.
 
 ## Owner review of PR #8: decisions and implementation
 Migration `packages/db/migrations/0011_s290_finance_controls.sql`, API, UI and tests
