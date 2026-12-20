@@ -253,6 +253,28 @@ describe('S290 regression: FIFO reversal across layers of the same age', () => {
   });
 });
 
+describe('S290 regression: a return and the reversal of its issue, at the same time', () => {
+  it('never deadlocks: one wins, the other is refused with a business reason (found by the random run)', async () => {
+    const W = wh[1]!; const v = items[0]!; const day = '2026-12-05';
+    const post = (raw: Raw) => withScope(env.pool, scope(), (c) => postBusinessEvent(core, c, null, parseEvent(raw)));
+    await post({ sourceType: 'race_grn', sourceRef: 'RACE-IN', date: day, voucherType: 'IV', narration: 'Race stock', stock: [{ warehouseId: W, variantId: v, quantity: '100', unitCost: '2.5', offsetAccountId: acc['2150'] }] });
+    const outcomes: Record<string, number> = {};
+    for (let k = 0; k < 15; k++) {
+      const out = await post({ sourceType: 'race_issue', sourceRef: `RACE-OUT-${k}`, date: day, voucherType: 'IV', narration: 'Race issue', stock: [{ warehouseId: W, variantId: v, quantity: '-2', offsetAccountId: acc['5100'] }] });
+      const settled = await Promise.allSettled([
+        post({ sourceType: 'race_return', sourceRef: `RACE-RET-${k}`, date: day, voucherType: 'IV', narration: 'Race return', stock: [{ warehouseId: W, variantId: v, quantity: '1', returnsLineId: out.lines[0]!.lineId, offsetAccountId: acc['5100'] }] }),
+        withScope(env.pool, scope(), (c) => reverseBusinessPosting(core, c, null, out.postingId, day, 'Race reversal')),
+      ]);
+      const codes = settled.map((r) => r.status === 'fulfilled' ? 'ok' : ((r.reason as { code?: string }).code ?? String(r.reason)));
+      expect(codes.filter((x) => x === 'ok').length, codes.join(',')).toBe(1);
+      expect(codes.find((x) => x !== 'ok'), codes.join(',')).toMatch(/^(posting_return_invalid|posting_has_returns)$/);
+      outcomes[codes.join(',')] = (outcomes[codes.join(',')] ?? 0) + 1;
+    }
+    console.log('S290 race outcomes', JSON.stringify(outcomes));
+    await invariants();
+  }, 120_000);
+});
+
 describe('S290 engine invariants under concurrent random load', () => {
   const results: Record<number, Schedule> = {};
   SEEDS.forEach((seed, k) => {
