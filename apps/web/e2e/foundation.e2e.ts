@@ -186,6 +186,11 @@ async function main() {
       ok(await page.getByRole('button', { name: 'Approve' }).count() === 0, 'maker can see Approve');
       await ctx.close();
       await owner.getByLabel('Company').selectOption(await owner.locator('#company-switch option', { hasText: 'DDL' }).getAttribute('value') as string);
+      // the switch posts the new context and then navigates home; wait for both before moving on, or the
+      // navigation can land after (or abort) the next page load and leave the inbox of the old company
+      await owner.waitForURL('**/command-center/executive-overview');
+      await owner.waitForFunction(() => (document.querySelector('#company-switch') as HTMLSelectElement | null)?.selectedOptions[0]?.textContent?.startsWith('DDL'), null, { timeout: 5000 });
+      await owner.getByRole('heading', { name: 'Executive overview' }).waitFor();
       await owner.goto('/command-center/approvals-inbox');
       await owner.getByRole('heading', { name: /Invite new.owner@demo.example/ }).waitFor();
       await owner.getByRole('button', { name: 'Approve' }).click();
