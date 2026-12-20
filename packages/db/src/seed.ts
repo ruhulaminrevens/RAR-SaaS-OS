@@ -22,7 +22,9 @@ export const SEED = {
   roles: [
     { code: 'owner', name: 'Owner', privileged: true, permissions: ['*'] },
     { code: 'admin', name: 'Administrator', privileged: true, permissions: ['command-center.*', 'organization.*', 'access.*', 'addons.*', 'documents.*', 'finance-controls.thresholds.approve'] },
-    { code: 'accountant', name: 'Accountant', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'command-center.approvals-inbox.read', 'accounting.*', 'treasury.*', 'invoicing.*', 'reports.*', 'organization.parties.read', 'organization.cost-centers.*', 'catalog.products.read', 'catalog.services.read', 'catalog.tax-categories.read'] },
+    { code: 'accountant', name: 'Accountant', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'command-center.approvals-inbox.read', 'accounting.*', 'treasury.*', 'invoicing.*', 'reports.*', 'organization.parties.read', 'organization.cost-centers.*', 'catalog.products.read', 'catalog.services.read', 'catalog.tax-categories.read',
+      'purchase.purchase-orders.read', 'purchase.goods-receipts.read', 'purchase.supplier-bills.read', 'purchase.supplier-bills.manage', 'purchase.three-way-matching.read',
+      'purchase.purchase-returns.read', 'sales.sales-orders.read', 'sales.delivery-orders.read', 'sales.returns.read'] },
     // S290: proposes threshold changes; a different controller, the owner or an admin approves them
     { code: 'finance_controller', name: 'Finance controller', privileged: true, permissions: ['command-center.executive-overview.read', 'command-center.finance-dashboard.read', 'command-center.approvals-inbox.read',
       'accounting.*', 'reports.*', 'inventory.valuation.read', 'inventory.stock-ledger.read', 'inventory.adjustments.read', 'inventory.adjustments.approve', 'finance-controls.thresholds.propose', 'finance-controls.thresholds.approve'] },
@@ -32,7 +34,16 @@ export const SEED = {
     { code: 'storekeeper', name: 'Storekeeper', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.approvals-inbox.read',
       'inventory.warehouses.read', 'inventory.stock-ledger.read', 'inventory.availability.read', 'inventory.reservations.read', 'inventory.reservations.manage',
       'inventory.transfers.read', 'inventory.transfers.manage', 'inventory.adjustments.read', 'inventory.adjustments.manage', 'inventory.valuation.read',
-      'catalog.products.read'] },
+      'catalog.products.read', 'purchase.purchase-orders.read', 'purchase.goods-receipts.read', 'purchase.goods-receipts.manage',
+      'sales.sales-orders.read', 'sales.delivery-orders.read', 'sales.delivery-orders.manage'] },
+    // S300/S310: prepare purchase and sales documents; a different user (owner) approves the orders
+    { code: 'purchaser', name: 'Purchase officer', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.approvals-inbox.read',
+      'purchase.suppliers.read', 'purchase.purchase-orders.read', 'purchase.purchase-orders.manage', 'purchase.goods-receipts.read', 'purchase.supplier-bills.read',
+      'purchase.purchase-returns.read', 'purchase.purchase-returns.manage', 'purchase.three-way-matching.read', 'catalog.products.read', 'organization.parties.read',
+      'inventory.availability.read', 'inventory.warehouses.read'] },
+    { code: 'sales_officer', name: 'Sales officer', privileged: false, permissions: ['command-center.executive-overview.read', 'command-center.approvals-inbox.read',
+      'sales.sales-orders.read', 'sales.sales-orders.manage', 'sales.delivery-orders.read', 'sales.returns.read', 'sales.returns.manage', 'invoicing.sales-invoices.read',
+      'catalog.products.read', 'catalog.price-lists.read', 'organization.parties.read', 'inventory.availability.read', 'inventory.warehouses.read'] },
   ],
   users: [
     { email: 'owner@demo.example', name: 'Demo Owner', grants: [
@@ -56,6 +67,12 @@ export const SEED = {
     ] },
     { email: 'storekeeper@demo.example', name: 'Demo Storekeeper', grants: [
       { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'storekeeper' },
+    ] },
+    { email: 'purchaser@demo.example', name: 'Demo Purchase Officer', grants: [
+      { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'purchaser' },
+    ] },
+    { email: 'sales@demo.example', name: 'Demo Sales Officer', grants: [
+      { tenant: 'demo-distribution', companies: ['DDL', 'DMF'], role: 'sales_officer' },
     ] },
   ],
   /** Maker-checker policies (S140): who may approve which privileged action. */
@@ -135,6 +152,7 @@ export async function seed(adminUrl: string, password: string): Promise<void> {
       }
       for (const [code, id] of companyIds) await seedBusiness(c, tenant.id, code, id);
       for (const [code, id] of companyIds) await seedInventory(c, tenant.id, code, id);
+      for (const [, id] of companyIds) await seedTrade(c, tenant.id, id);
     }
     await c.query('COMMIT');
   } catch (e) {
@@ -236,4 +254,14 @@ async function seedInventory(c: pg.Client, tenantId: string, companyCode: string
     await c.query(`INSERT INTO app.warehouses (tenant_id, company_id, code, name, branch_id)
       VALUES ($1,$2,$3,$4,(SELECT id FROM app.branches WHERE tenant_id = $1 AND company_id = $2 AND code = $5))`, [tenantId, companyId, code, name, branch]);
   }
+}
+
+/** S300/S310 account mapping per company (GRNI, input/output VAT, purchase variance). Idempotent. */
+async function seedTrade(c: pg.Client, tenantId: string, companyId: string) {
+  await c.query(`INSERT INTO app.trade_settings (tenant_id, company_id, grni_account_id, input_tax_account_id, output_tax_account_id, purchase_variance_account_id)
+    SELECT $1, $2, (SELECT id FROM app.accounts WHERE tenant_id = $1 AND company_id = $2 AND code = '2150'),
+           (SELECT id FROM app.accounts WHERE tenant_id = $1 AND company_id = $2 AND code = '1150'),
+           (SELECT id FROM app.accounts WHERE tenant_id = $1 AND company_id = $2 AND code = '2120'),
+           (SELECT id FROM app.accounts WHERE tenant_id = $1 AND company_id = $2 AND code = '5200')
+    ON CONFLICT (tenant_id, company_id) DO NOTHING`, [tenantId, companyId]);
 }

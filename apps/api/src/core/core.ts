@@ -150,7 +150,7 @@ export function createCore(pool: pg.Pool, config: Config) {
     } catch (e) {
       if (e instanceof Problem && e.audit) {
         const a = e.audit;
-        await withScope(pool, scope, (c) => audit(c, req, a.action, a.target, {}, 'denied')).catch((err) => req.log.error(err));
+        await withScope(pool, scope, (c) => audit(c, req, a.action, a.target, a.detail ?? {}, a.outcome ?? 'denied')).catch((err) => req.log.error(err));
       }
       throw e;
     }

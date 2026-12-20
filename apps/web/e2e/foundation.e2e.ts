@@ -186,6 +186,11 @@ async function main() {
       ok(await page.getByRole('button', { name: 'Approve' }).count() === 0, 'maker can see Approve');
       await ctx.close();
       await owner.getByLabel('Company').selectOption(await owner.locator('#company-switch option', { hasText: 'DDL' }).getAttribute('value') as string);
+      // the switch posts the new context and then navigates home; wait for both before moving on, or the
+      // navigation can land after (or abort) the next page load and leave the inbox of the old company
+      await owner.waitForURL('**/command-center/executive-overview');
+      await owner.waitForFunction(() => (document.querySelector('#company-switch') as HTMLSelectElement | null)?.selectedOptions[0]?.textContent?.startsWith('DDL'), null, { timeout: 5000 });
+      await owner.getByRole('heading', { name: 'Executive overview' }).waitFor();
       await owner.goto('/command-center/approvals-inbox');
       await owner.getByRole('heading', { name: /Invite new.owner@demo.example/ }).waitFor();
       await owner.getByRole('button', { name: 'Approve' }).click();
@@ -435,6 +440,84 @@ async function main() {
       await owner.screenshot({ path: join(out, 's220-valuation.png') });
     });
 
+    // ---- S300 purchase / S310 sales ---------------------------------------------------------------
+    // Receipts, deliveries and documents use today's date: the S220 steps moved stock today, and backdated stock events are refused (S290).
+    const chooseText = async (page: Page, label: string, text: string) => {
+      const sel = page.getByLabel(label, { exact: true });
+      const value = await sel.locator('option', { hasText: text }).first().getAttribute('value');
+      await sel.selectOption(value!);
+    };
+    await step('S300: a purchaser drafts a PO, the owner approves it, goods arrive in part and the bill matches the receipt', async () => {
+      const { ctx, page } = await newPage(browser);
+      failShots.push({ page, label: 'purchaser' });
+      await signIn(page, 'purchaser@demo.example');
+      await pick(page, 'DDL');
+      await page.goto('/purchase/purchase-orders/new');
+      await chooseText(page, 'Supplier', 'V-0001');
+      await page.getByLabel('Warehouse').selectOption({ label: 'MAIN · Dhaka main warehouse' });
+      await page.getByLabel('Order date').fill('2026-12-01');
+      await page.getByLabel('Narration').fill('Browser test purchase order');
+      await itemLine(page, 1, 'P-1002', 'P-1002 · Sample Body Spray 150 ml', '20');
+      await page.getByLabel('Line 1 unit price').fill('150');
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await page.getByTestId('po-state').filter({ hasText: 'Draft' }).waitFor();
+      await page.getByTestId('po-total').filter({ hasText: '3,450.00' }).waitFor();
+      ok(await page.getByRole('button', { name: 'Approve' }).count() === 0, 'the maker sees an Approve button');
+      const url = page.url().replace(BASE, '');
+      failShots.pop(); await ctx.close();
+      await owner.goto(url);
+      await owner.getByRole('button', { name: 'Approve' }).click();
+      await owner.getByTestId('po-state').filter({ hasText: 'Approved' }).waitFor();
+      await owner.getByLabel('Receive line 1 quantity').fill('12');
+      await owner.getByRole('button', { name: 'Post goods receipt' }).click();
+      await owner.getByText(/Received as GRN-\d{6}\./).waitFor();
+      await owner.getByRole('table', { name: 'Purchase order lines' }).getByRole('row').filter({ hasText: 'P-1002' }).getByRole('cell', { name: '8', exact: true }).waitFor();   // open 8
+      await owner.goto('/purchase/supplier-bills/new');
+      await chooseText(owner, 'Supplier', 'V-0001');
+      await owner.getByLabel('Supplier invoice number').fill('SUP-E2E-1');
+      await owner.getByLabel('Bill line 1 quantity').fill('13');
+      await owner.getByRole('button', { name: 'Post bill' }).click();
+      await owner.getByRole('alert').filter({ hasText: /received 12/ }).waitFor();
+      await owner.getByLabel('Bill line 1 quantity').fill('12');
+      await owner.getByRole('button', { name: 'Post bill' }).click();
+      await owner.getByTestId('doc-total').filter({ hasText: '2,070.00' }).waitFor();
+      await owner.getByTestId('doc-voucher').filter({ hasText: /^PI-/ }).waitFor();
+      await owner.screenshot({ path: join(out, 's300-supplier-bill.png') });
+    });
+
+    await step('S310: a sales order takes the list price, approval reserves stock, a partial delivery and its invoice post', async () => {
+      const { ctx, page } = await newPage(browser);
+      failShots.push({ page, label: 'sales' });
+      await signIn(page, 'sales@demo.example');
+      await pick(page, 'DDL');
+      await page.goto('/sales/sales-orders/new');
+      await chooseText(page, 'Customer', 'C-0001');
+      await page.getByLabel('Warehouse').selectOption({ label: 'CTG · Chattogram depot' });
+      await chooseText(page, 'Price list', 'RETAIL');
+      await page.getByLabel('Order date').fill('2026-12-04');
+      await page.getByLabel('Narration').fill('Browser test sales order');
+      await itemLine(page, 1, 'P-1001', 'P-1001 · Sample Eau de Parfum 100 ml', '2');
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await page.getByTestId('so-total').filter({ hasText: '5,635.00' }).waitFor();
+      const url = page.url().replace(BASE, '');
+      failShots.pop(); await ctx.close();
+      await owner.goto(url);
+      await owner.getByRole('button', { name: 'Approve' }).click();
+      await owner.getByTestId('so-state').filter({ hasText: 'Approved' }).waitFor();
+      await owner.getByLabel('Deliver line 1 quantity').fill('1');
+      await owner.getByRole('button', { name: 'Post delivery' }).click();
+      await owner.getByText(/Delivered as DLV-\d{6}\./).waitFor();
+      const line = owner.getByRole('table', { name: 'Sales order lines' }).getByRole('row').filter({ hasText: 'P-1001' });
+      await line.getByRole('cell', { name: '1', exact: true }).nth(1).waitFor();   // delivered 1, reserved 1
+      await owner.goto('/invoicing/sales-invoices/new');
+      await chooseText(owner, 'Customer', 'C-0001');
+      await owner.getByLabel('Invoice line 1 quantity').fill('1');
+      await owner.getByRole('button', { name: 'Post invoice' }).click();
+      await owner.getByTestId('doc-total').filter({ hasText: '2,817.50' }).waitFor();
+      await owner.getByTestId('doc-voucher').filter({ hasText: /^SI-/ }).waitFor();
+      await owner.screenshot({ path: join(out, 's310-sales-invoice.png') });
+    });
+
     await step('turn on MFA, then sign-in asks for the code', async () => {
       const { ctx, page } = await newPage(browser);
       await signIn(page, 'retail@demo.example');
@@ -501,7 +584,8 @@ async function main() {
           await pick(page, 'DDL');
           for (const path of ['/command-center/executive-overview', '/organization/legal-entities', '/access/users', '/command-center/approvals-inbox', '/addons/module-catalog', '/account',
             '/organization/parties', '/catalog/products', '/catalog/price-lists', '/accounting/chart-of-accounts', '/accounting/journal-vouchers', '/accounting/journal-vouchers/new', '/accounting/trial-balance', '/accounting/closing',
-            '/inventory/availability', '/inventory/adjustments/new', '/inventory/transfers', '/inventory/valuation']) {
+            '/inventory/availability', '/inventory/adjustments/new', '/inventory/transfers', '/inventory/valuation',
+            '/purchase/purchase-orders', '/purchase/purchase-orders/new', '/purchase/three-way-matching', '/purchase/supplier-bills', '/sales/sales-orders/new', '/invoicing/sales-invoices']) {
             await page.goto(path);
             await page.locator('main h1').first().waitFor();
             await page.waitForLoadState('networkidle');
@@ -526,7 +610,7 @@ async function main() {
   }
 
   const failed = results.filter((r) => r.status === 'FAIL');
-  const summary = { suite: 'S190 + S200/S210 + S220 browser regression', at: new Date().toISOString(), browser: `chromium ${chromium.name()}`, passed: results.length - failed.length, failed: failed.length, results };
+  const summary = { suite: 'S190 + S200/S210 + S220 + S300/S310 browser regression', at: new Date().toISOString(), browser: `chromium ${chromium.name()}`, passed: results.length - failed.length, failed: failed.length, results };
   writeFileSync(join(out, 'results.json'), JSON.stringify(summary, null, 2));
   writeFileSync(join(out, 'server.log'), serverLog);
   console.log(`\n${summary.passed}/${results.length} passed`);

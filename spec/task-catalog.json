@@ -171,7 +171,8 @@
         "S290"
       ],
       "acceptance": "3-way match and partial receipt tests",
-      "status": "PLANNED"
+      "status": "REVIEW",
+      "evidence": "docs/phase3/S300_S310_PURCHASE_SALES.md"
     },
     {
       "id": "S310",
@@ -181,7 +182,8 @@
         "S290"
       ],
       "acceptance": "Credit, reservation and partial shipment tests",
-      "status": "PLANNED"
+      "status": "REVIEW",
+      "evidence": "docs/phase3/S300_S310_PURCHASE_SALES.md"
     },
     {
       "id": "S320",

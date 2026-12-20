@@ -4,8 +4,8 @@ export class Problem extends Error {
   readonly code: string;
   readonly detail?: string;
   readonly errors?: { path: string; code: string; message: string }[];
-  /** When set, the denial is written to the audit trail in its own transaction. */
-  audit?: { action: string; target: string | null };
+  /** When set, the denial (or refusal) is written to the audit trail in its own transaction, after the rollback. */
+  audit?: { action: string; target: string | null; detail?: object; outcome?: 'denied' | 'failure' };
   constructor(status: number, code: string, title: string, detail?: string, errors?: Problem['errors']) {
     super(title);
     this.status = status;
@@ -141,4 +141,23 @@ const LEDGER_ERRORS: [string, number, string][] = [
   ['THRESHOLD_CHANGE_NOT_APPROVED', 403, 'Approval thresholds change only through an approved request'],
   ['THRESHOLD_CHANGED', 409, 'The threshold changed after this request was made; file a new request'],
   ['THRESHOLD_INVALID', 400, 'Enter a threshold of zero or more'],
+  // S300/S310 purchase and sales documents (0014)
+  ['TRADE_ORDER_NOT_DRAFT', 403, 'A new order starts as a draft'],
+  ['TRADE_ORDER_MAKER', 403, 'Documents are recorded under the signed-in user'],
+  ['TRADE_ORDER_LOCKED', 409, 'Only a draft order can be changed or deleted'],
+  ['TRADE_ORDER_TRANSITION', 409, 'This order cannot move to that state'],
+  ['TRADE_DOCUMENT_LOCKED', 409, 'Posted documents cannot be changed or deleted. Record a return or reverse it instead.'],
+  ['TRADE_POSTING_MISMATCH', 422, 'The posting does not belong to this document'],
+  ['TRADE_LINE_MISMATCH', 422, 'A line does not match the document it refers to (party, item, price or state)'],
+  ['TRADE_CREDIT_SPLIT', 422, 'The invoiced or billed part of the return is not correct'],
+  ['PURCHASE_ORDER_NOT_OPEN', 409, 'Goods can be received only against an approved, open purchase order'],
+  ['PURCHASE_OVER_RECEIPT', 422, 'More would be received than was ordered'],
+  ['THREE_WAY_MATCH_PRICE', 422, 'Three-way match failed: the bill price differs from the purchase order price'],
+  ['THREE_WAY_MATCH_QUANTITY', 422, 'Three-way match failed: more would be billed than was received and not yet billed'],
+  ['PURCHASE_RETURN_EXCEEDS_RECEIPT', 422, 'More would be returned than was received'],
+  ['SALES_ORDER_NOT_OPEN', 409, 'Goods can be delivered only against an approved, open sales order'],
+  ['SALES_OVER_SHIPMENT', 422, 'More would be delivered than was ordered'],
+  ['SALES_OVER_INVOICE', 422, 'More would be invoiced than was delivered and not yet invoiced or returned'],
+  ['SALES_RETURN_EXCEEDS_DELIVERY', 422, 'More would be returned than was delivered'],
+  ['RESERVATION_EXISTS', 409, 'This order line already has an active reservation'],
 ];

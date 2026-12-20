@@ -12,6 +12,7 @@ import { AccessReviewPage, InvitationsPage, MembersPage } from './pages/admin/Ac
 import { AlertsPage, ApprovalsPage, MediaLibraryPage } from './pages/admin/Workflow.tsx';
 import { ImportPage, PartiesPage, PriceListsPage, ProductsPage, RefListPage, SkuBarcodePage, TaxCodesPage, UnitsPage } from './pages/business/MasterData.tsx';
 import { AdjustmentsPage, AvailabilityPage, ReservationsPage, StockLedgerPage, TransfersPage, ValuationPage, WarehousesPage } from './pages/business/Inventory.tsx';
+import { DeliveriesPage, GoodsReceiptsPage, MatchingPage, PurchaseOrdersPage, PurchaseReturnsPage, SalesInvoicesPage, SalesOrdersPage, SalesReturnsPage, SupplierBillsPage } from './pages/business/Trade.tsx';
 import { ChartOfAccountsPage, CostCentersPage, ExchangeRatesPage, FiscalPeriodsPage, GeneralLedgerPage, JournalsPage, OpeningBalancesPage, TrialBalancePage } from './pages/business/Accounting.tsx';
 
 export const HOME = '/command-center/executive-overview';
@@ -102,6 +103,24 @@ export function App() {
         <Route path="/inventory/transfers" element={<TransfersPage />} />
         <Route path="/inventory/transfers/:id" element={<TransfersPage />} />
         <Route path="/inventory/valuation" element={<ValuationPage />} />
+        {/* S300 purchase / S310 sales */}
+        <Route path="/purchase/purchase-orders" element={<PurchaseOrdersPage />} />
+        <Route path="/purchase/purchase-orders/:id" element={<PurchaseOrdersPage />} />
+        <Route path="/purchase/goods-receipts" element={<GoodsReceiptsPage />} />
+        <Route path="/purchase/goods-receipts/:id" element={<GoodsReceiptsPage />} />
+        <Route path="/purchase/three-way-matching" element={<MatchingPage />} />
+        <Route path="/purchase/supplier-bills" element={<SupplierBillsPage />} />
+        <Route path="/purchase/supplier-bills/:id" element={<SupplierBillsPage />} />
+        <Route path="/purchase/purchase-returns" element={<PurchaseReturnsPage />} />
+        <Route path="/purchase/purchase-returns/:id" element={<PurchaseReturnsPage />} />
+        <Route path="/sales/sales-orders" element={<SalesOrdersPage />} />
+        <Route path="/sales/sales-orders/:id" element={<SalesOrdersPage />} />
+        <Route path="/sales/delivery-orders" element={<DeliveriesPage />} />
+        <Route path="/sales/delivery-orders/:id" element={<DeliveriesPage />} />
+        <Route path="/sales/returns" element={<SalesReturnsPage />} />
+        <Route path="/sales/returns/:id" element={<SalesReturnsPage />} />
+        <Route path="/invoicing/sales-invoices" element={<SalesInvoicesPage />} />
+        <Route path="/invoicing/sales-invoices/:id" element={<SalesInvoicesPage />} />
         <Route path="*" element={<PlannedPage />} />
       </Route>
       <Route path="/" element={<Navigate to={HOME} replace />} />

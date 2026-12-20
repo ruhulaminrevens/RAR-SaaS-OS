@@ -238,6 +238,15 @@ describe('least-privilege database roles', () => {
       stock_transfers: 'DELETE,INSERT,SELECT', stock_transfer_lines: 'DELETE,INSERT,SELECT',
       // S230 business postings: written only by business_post / business_posting_reverse (rar_stock)
       business_postings: 'SELECT', business_posting_lines: 'SELECT',
+      // S300/S310 trade documents: DELETE only on draft orders (trade_order_guard); posted documents and their lines are
+      // immutable (trade_doc_guard / trade_line_guard); stock and journals only through business_post
+      trade_settings: 'INSERT,SELECT', trade_doc_series: 'INSERT,SELECT',
+      purchase_orders: 'DELETE,INSERT,SELECT', purchase_order_lines: 'DELETE,INSERT,SELECT',
+      goods_receipts: 'INSERT,SELECT', goods_receipt_lines: 'INSERT,SELECT', supplier_bills: 'INSERT,SELECT', supplier_bill_lines: 'INSERT,SELECT',
+      purchase_returns: 'INSERT,SELECT', purchase_return_lines: 'INSERT,SELECT',
+      sales_orders: 'DELETE,INSERT,SELECT', sales_order_lines: 'DELETE,INSERT,SELECT',
+      deliveries: 'INSERT,SELECT', delivery_lines: 'INSERT,SELECT', sales_invoices: 'INSERT,SELECT', sales_invoice_lines: 'INSERT,SELECT',
+      sales_returns: 'INSERT,SELECT', sales_return_lines: 'INSERT,SELECT',
     });
   });
 

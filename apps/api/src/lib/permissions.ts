@@ -81,6 +81,16 @@ export const IMPLEMENTED_ROUTES = new Set([
   '/inventory/transfers',
   '/inventory/adjustments',
   '/inventory/valuation',
+  // S300 purchase and S310 sales
+  '/purchase/purchase-orders',
+  '/purchase/goods-receipts',
+  '/purchase/supplier-bills',
+  '/purchase/purchase-returns',
+  '/purchase/three-way-matching',
+  '/sales/sales-orders',
+  '/sales/delivery-orders',
+  '/sales/returns',
+  '/invoicing/sales-invoices',
 ]);
 
 export interface NavModule { id: string; name: string; route: string; phase: string; items: (CatalogLeaf & { available: boolean })[] }
