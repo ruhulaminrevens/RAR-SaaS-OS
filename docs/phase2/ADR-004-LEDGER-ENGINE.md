@@ -65,3 +65,6 @@ concurrency or against a mistaken direct query.
 
 ## S290 closure (2026-12-20)
 Owner-approved policy requires independent reversal approval when the original posting required it or the current threshold applies (whichever is stricter). Migration 0012 stores the original requirement, treats missing legacy snapshots conservatively, and validates exact approved document/date/reason plus checker scope in `ledger_reverse`. The API uses the shared DB rule. Threshold changes require owner/finance controller proposal and separate authorized checker; ordinary accountants cannot tune thresholds. PR #8 merged at `6e13aff`; CI at `4ab7242` was green, 167/167 DB tests. Reversed voucher/source numbers remain permanently reserved.
+
+## Daily totals (2026-12-25, proposed with migration 0015)
+Reports read `account_daily_balances` and `journal_daily_counts`, which the engine updates in the posting transaction. Journal lines remain the only source of truth; `ledger_reconcile()` compares the totals with them. See `docs/phase3/DB_RESTART_AND_REPORT_SPEED.md`.

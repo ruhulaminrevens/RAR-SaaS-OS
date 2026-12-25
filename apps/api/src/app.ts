@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static';
 import type pg from 'pg';
 import type { Config } from './config.ts';
 import { createCore, type Core } from './core/core.ts';
+import { isConnectionError } from './db.ts';
 import { Problem } from './lib/problem.ts';
 import { accessModule } from './modules/access/routes.ts';
 import { approvalsModule } from './modules/approvals/routes.ts';
@@ -61,6 +62,11 @@ export async function buildApp(pool: pg.Pool, config: Config): Promise<FastifyIn
     if (status === 415) return send(415, 'unsupported_type', 'Unsupported content type');
     if (status && status >= 400 && status < 500) return send(status, 'invalid', 'Invalid request');
     req.log.error(err);
+    if (isConnectionError(err)) {
+      // A write may or may not have been committed when the connection broke; retry with the same Idempotency-Key.
+      reply.header('retry-after', '2');
+      return send(503, 'database_unavailable', 'The system is reconnecting. Try again in a few seconds.');
+    }
     return send(500, 'internal', 'Unexpected error');
   });
 

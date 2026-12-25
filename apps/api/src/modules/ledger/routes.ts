@@ -32,8 +32,8 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
     const groups = (await w.c.query('SELECT id, code, name, nature, parent_id AS "parentId" FROM account_groups ORDER BY code')).rows;
     const accounts = (await w.c.query(
       `SELECT ${ACCOUNT}, g.code AS "groupCode",
-              coalesce((SELECT sum(l.debit_base) - sum(l.credit_base) FROM journal_lines l JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
-                         WHERE l.account_id = a.id AND j.state IN ('posted', 'reversed')), 0)::text AS balance
+              coalesce((SELECT sum(b.debit_base) - sum(b.credit_base) FROM account_daily_balances b
+                         WHERE b.tenant_id = a.tenant_id AND b.company_id = a.company_id AND b.account_id = a.id), 0)::text AS balance
          FROM accounts a JOIN account_groups g ON g.tenant_id = a.tenant_id AND g.id = a.group_id
         WHERE ($1::text IS NULL OR a.code ILIKE $1 OR a.name ILIKE $1) AND ($2 = 'all' OR a.state = $2)
           AND ($3 = 'all' OR ($3 = 'manual' AND a.allow_manual))
@@ -117,8 +117,8 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
     }
     if (f.state === 'archived') {
       if (before.systemRole) throw domain('system_account', 'System accounts cannot be archived');
-      const bal = (await w.c.query<{ b: string }>(`SELECT coalesce(sum(l.debit_base) - sum(l.credit_base), 0)::text AS b FROM journal_lines l
-        JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id WHERE l.account_id = $1 AND j.state IN ('posted', 'reversed')`, [id])).rows[0]!.b;
+      const bal = (await w.c.query<{ b: string }>(`SELECT coalesce(sum(debit_base) - sum(credit_base), 0)::text AS b FROM account_daily_balances
+        WHERE account_id = $1`, [id])).rows[0]!.b;
       if (toUnits(bal, 4) !== 0n) throw domain('account_has_balance', `The account still has a balance of ${bal}`);
     }
     const keys = Object.keys(f);
@@ -235,7 +235,8 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
       `SELECT y.id, y.code, y.start_date AS "startDate", y.end_date AS "endDate", y.state,
               coalesce((SELECT json_agg(json_build_object('id', p.id, 'number', p.number, 'startDate', p.start_date, 'endDate', p.end_date, 'state', p.state,
                         'closedAt', p.closed_at, 'reopenCount', p.reopen_count,
-                        'posted', (SELECT count(*) FROM journals j WHERE j.tenant_id = p.tenant_id AND j.period_id = p.id),
+                        'posted', (SELECT coalesce(sum(n.booked), 0)::bigint FROM journal_daily_counts n WHERE n.tenant_id = p.tenant_id AND n.company_id = p.company_id
+                                    AND n.journal_date BETWEEN p.start_date AND p.end_date),
                         'pending', (SELECT count(*) FROM journals j WHERE j.tenant_id = p.tenant_id AND j.company_id = p.company_id AND j.state = 'pending_approval'
                                      AND j.journal_date BETWEEN p.start_date AND p.end_date)) ORDER BY p.number)
                          FROM periods p WHERE p.tenant_id = y.tenant_id AND p.fiscal_year_id = y.id), '[]') AS periods
@@ -289,17 +290,23 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
     w.require('accounting.journal-vouchers.read');
     const q = query(req);
     const { limit, offset } = paging(q);
-    const rows = (await w.c.query(
-      `SELECT ${JOURNAL}, (SELECT sum(debit)::text FROM journal_lines l WHERE l.tenant_id = j.tenant_id AND l.journal_id = j.id) AS "totalDebit",
-              count(*) OVER () AS total
-         FROM ${JOURNAL_FROM} JOIN currencies cur ON cur.code = j.currency
-        WHERE ($1::text IS NULL OR j.voucher_no ILIKE $1 OR j.narration ILIKE $1)
+    // The explicit tenant/company match repeats the RLS rule in a form the journals_list index can use.
+    const filter = `j.tenant_id = current_tenant() AND j.company_id = current_company()
+          AND ($1::text IS NULL OR j.voucher_no ILIKE $1 OR j.narration ILIKE $1)
           AND ($2 = 'all' OR j.state = $2) AND ($3 = 'all' OR j.voucher_type = $3)
-          AND ($4::date IS NULL OR j.journal_date >= $4) AND ($5::date IS NULL OR j.journal_date <= $5)
-        ORDER BY j.journal_date DESC, j.created_at DESC LIMIT $6 OFFSET $7`,
-      [search(q), oneOf(q.state, ['all', 'draft', 'pending_approval', 'posted', 'reversed'], 'state', 'all'),
-        oneOf(q.type, ['all', 'JV', 'OB', 'RV', 'SI', 'PI', 'RC', 'PM', 'IV'], 'type', 'all'), optDate(q.from, 'from'), optDate(q.to, 'to'), limit, offset])).rows;
-    return { items: rows.map(({ total: _t, ...r }) => r), total: Number(rows[0]?.total ?? 0), limit, offset,
+          AND ($4::date IS NULL OR j.journal_date >= $4) AND ($5::date IS NULL OR j.journal_date <= $5)`;
+    const args = [search(q), oneOf(q.state, ['all', 'draft', 'pending_approval', 'posted', 'reversed'], 'state', 'all'),
+      oneOf(q.type, ['all', 'JV', 'OB', 'RV', 'SI', 'PI', 'RC', 'PM', 'IV'], 'type', 'all'), optDate(q.from, 'from'), optDate(q.to, 'to')];
+    const rows = (await w.c.query(
+      `SELECT ${JOURNAL}, (SELECT sum(debit)::text FROM journal_lines l WHERE l.tenant_id = j.tenant_id AND l.journal_id = j.id) AS "totalDebit"
+         FROM ${JOURNAL_FROM} WHERE ${filter} ORDER BY j.journal_date DESC, j.created_at DESC LIMIT $6 OFFSET $7`, [...args, limit, offset])).rows;
+    // Without a text search the booked journals are counted from the daily counts and only the open ones live.
+    const total = Number((await w.c.query<{ n: string }>(args[0] !== null ? `SELECT count(*) AS n FROM journals j WHERE ${filter}`
+      : `SELECT (SELECT count(*) FROM journals j WHERE ${filter} AND j.state IN ('draft', 'pending_approval'))
+              + (SELECT coalesce(sum(CASE $2 WHEN 'all' THEN n.booked WHEN 'posted' THEN n.booked - n.reversed WHEN 'reversed' THEN n.reversed ELSE 0 END), 0)
+                   FROM journal_daily_counts n WHERE ($3 = 'all' OR n.voucher_type = $3)
+                    AND ($4::date IS NULL OR n.journal_date >= $4) AND ($5::date IS NULL OR n.journal_date <= $5)) AS n`, args)).rows[0]!.n);
+    return { items: rows, total, limit, offset,
       can: { create: w.can('accounting.journal-vouchers.create'), post: w.can('accounting.journal-vouchers.post'), reverse: w.can('accounting.journal-vouchers.reverse') } };
   }));
 
@@ -479,29 +486,61 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
     const { limit, offset } = paging(q, 100, 500);
     const acc = (await w.c.query(`SELECT ${ACCOUNT} FROM accounts a WHERE a.id = $1`, [account])).rows[0];
     if (!acc) throw notFound();
-    const filter = `l.account_id = $1 AND j.state IN ('posted', 'reversed') AND ($2::uuid IS NULL OR l.party_id = $2) AND ($3::uuid IS NULL OR l.cost_center_id = $3)`;
-    const opening = (await w.c.query<{ b: string }>(`SELECT coalesce(sum(l.debit_base) - sum(l.credit_base), 0)::text AS b
-      FROM journal_lines l JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id WHERE ${filter} AND $4::date IS NOT NULL AND j.journal_date < $4`,
-      [account, party, cc, from])).rows[0]!.b;
-    const rows = (await w.c.query(
-      `WITH x AS (
-         SELECT j.id AS "journalId", j.journal_date AS "date", j.voucher_no AS "voucherNo", j.narration, l.line_no AS "lineNo", l.description,
+    const LINE = `j.id AS "journalId", j.journal_date AS "date", j.voucher_no AS "voucherNo", j.narration, l.line_no AS "lineNo", l.description,
                 p.name AS "partyName", cc.code AS "costCenter", j.currency, l.debit::text AS debit, l.credit::text AS credit,
                 l.debit_base AS db, l.credit_base AS cb, j.state
            FROM journal_lines l JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
            LEFT JOIN parties p ON p.tenant_id = l.tenant_id AND p.id = l.party_id
-           LEFT JOIN cost_centers cc ON cc.tenant_id = l.tenant_id AND cc.id = l.cost_center_id
-          WHERE ${filter} AND ($4::date IS NULL OR j.journal_date >= $4) AND ($5::date IS NULL OR j.journal_date <= $5))
-       SELECT x.*, x.db::text AS "debitBase", x.cb::text AS "creditBase",
-              ($6::numeric + sum(x.db - x.cb) OVER (ORDER BY x."date", x."voucherNo", x."lineNo"))::text AS balance,
-              count(*) OVER () AS total, sum(x.db) OVER () AS tdb, sum(x.cb) OVER () AS tcb
-         FROM x ORDER BY x."date", x."voucherNo", x."lineNo" LIMIT $7 OFFSET $8`,
-      [account, party, cc, from, to, opening, limit, offset])).rows;
-    const totalDebit = rows[0]?.tdb ?? '0'; const totalCredit = rows[0]?.tcb ?? '0';
-    const closing = (await w.c.query<{ v: string }>('SELECT ($1::numeric + $2::numeric - $3::numeric)::text AS v', [opening, totalDebit, totalCredit])).rows[0]!.v;
+           LEFT JOIN cost_centers cc ON cc.tenant_id = l.tenant_id AND cc.id = l.cost_center_id`;
+    // explicit tenant/company match: the RLS rule in a form the indexes can use
+    const scope = `l.tenant_id = current_tenant() AND l.company_id = current_company() AND l.account_id = $1
+            AND j.company_id = current_company() AND j.state IN ('posted', 'reversed')`;
+    type Sum = { opening: string; debit: string; credit: string; n: string };
+    let sum: Sum;
+    let rows: Record<string, unknown>[];
+    if (!party && !cc) {
+      // Totals come from the daily balances; only the days that hold the requested page are read line by line.
+      sum = (await w.c.query<Sum>(
+        `SELECT coalesce(sum(debit_base - credit_base) FILTER (WHERE journal_date < $2), 0)::text AS opening,
+                coalesce(sum(debit_base) FILTER (WHERE $2::date IS NULL OR journal_date >= $2), 0)::text AS debit,
+                coalesce(sum(credit_base) FILTER (WHERE $2::date IS NULL OR journal_date >= $2), 0)::text AS credit,
+                coalesce(sum(line_count) FILTER (WHERE $2::date IS NULL OR journal_date >= $2), 0)::text AS n
+           FROM account_daily_balances WHERE account_id = $1 AND ($3::date IS NULL OR journal_date <= $3)`, [account, from, to])).rows[0]!;
+      rows = (await w.c.query(
+        `WITH days AS (
+           SELECT journal_date, line_count, sum(line_count) OVER w - line_count AS lines_before,
+                  sum(debit_base - credit_base) OVER w - (debit_base - credit_base) AS balance_before
+             FROM account_daily_balances WHERE account_id = $1 AND ($3::date IS NULL OR journal_date <= $3) WINDOW w AS (ORDER BY journal_date)),
+         skipped AS (SELECT coalesce(sum(line_count), 0) AS n FROM days WHERE journal_date < $2),
+         page AS MATERIALIZED (
+           SELECT d.journal_date, d.lines_before - s.n AS lines_before, d.balance_before FROM days d, skipped s
+            WHERE ($2::date IS NULL OR d.journal_date >= $2) AND d.lines_before - s.n < $4::bigint + $5::bigint AND d.lines_before - s.n + d.line_count > $5::bigint),
+         x AS (SELECT ${LINE} WHERE ${scope} AND j.tenant_id = current_tenant()
+                AND j.journal_date BETWEEN (SELECT min(journal_date) FROM page) AND (SELECT max(journal_date) FROM page))
+         SELECT x.*, x.db::text AS "debitBase", x.cb::text AS "creditBase",
+                ((SELECT balance_before FROM page ORDER BY journal_date LIMIT 1) + sum(x.db - x.cb) OVER (ORDER BY x."date", x."voucherNo", x."lineNo"))::text AS balance
+           FROM x ORDER BY x."date", x."voucherNo", x."lineNo" LIMIT $4 OFFSET greatest($5::bigint - (SELECT min(lines_before) FROM page), 0)`,
+        [account, from, to, limit, offset])).rows;
+    } else {
+      const filter = `${scope} AND ($2::uuid IS NULL OR l.party_id = $2) AND ($3::uuid IS NULL OR l.cost_center_id = $3)
+            AND ($5::date IS NULL OR j.journal_date <= $5)`;
+      sum = (await w.c.query<Sum>(
+        `SELECT coalesce(sum(l.debit_base - l.credit_base) FILTER (WHERE j.journal_date < $4), 0)::text AS opening,
+                coalesce(sum(l.debit_base) FILTER (WHERE $4::date IS NULL OR j.journal_date >= $4), 0)::text AS debit,
+                coalesce(sum(l.credit_base) FILTER (WHERE $4::date IS NULL OR j.journal_date >= $4), 0)::text AS credit,
+                (count(*) FILTER (WHERE $4::date IS NULL OR j.journal_date >= $4))::text AS n
+           FROM journal_lines l JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id WHERE ${filter}`, [account, party, cc, from, to])).rows[0]!;
+      rows = (await w.c.query(
+        `WITH x AS (SELECT ${LINE} WHERE ${filter} AND ($4::date IS NULL OR j.journal_date >= $4))
+         SELECT x.*, x.db::text AS "debitBase", x.cb::text AS "creditBase",
+                ($6::numeric + sum(x.db - x.cb) OVER (ORDER BY x."date", x."voucherNo", x."lineNo"))::text AS balance
+           FROM x ORDER BY x."date", x."voucherNo", x."lineNo" LIMIT $7 OFFSET $8`,
+        [account, party, cc, from, to, sum.opening, limit, offset])).rows;
+    }
+    const closing = fromUnits(toUnits(sum.opening, 4) + toUnits(sum.debit, 4) - toUnits(sum.credit, 4), 4);
     return {
-      account: acc, from, to, opening, closing, totalDebit: String(totalDebit), totalCredit: String(totalCredit),
-      items: rows.map(({ db: _d, cb: _c, total: _t, tdb: _x, tcb: _y, ...r }) => r), total: Number(rows[0]?.total ?? 0), limit, offset,
+      account: acc, from, to, opening: sum.opening, closing, totalDebit: sum.debit, totalCredit: sum.credit,
+      items: rows.map(({ db: _d, cb: _c, ...r }) => r), total: Number(sum.n), limit, offset,
     };
   }));
 
@@ -513,13 +552,12 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
     const all = q.all === 'true';
     const rows = (await w.c.query(
       `WITH m AS (
-         SELECT l.account_id,
-                coalesce(sum(l.debit_base - l.credit_base) FILTER (WHERE $1::date IS NOT NULL AND j.journal_date < $1), 0) AS opening,
-                coalesce(sum(l.debit_base) FILTER (WHERE $1::date IS NULL OR j.journal_date >= $1), 0) AS debit,
-                coalesce(sum(l.credit_base) FILTER (WHERE $1::date IS NULL OR j.journal_date >= $1), 0) AS credit
-           FROM journal_lines l JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
-          WHERE j.state IN ('posted', 'reversed') AND ($2::date IS NULL OR j.journal_date <= $2)
-          GROUP BY l.account_id)
+         SELECT b.account_id,
+                coalesce(sum(b.debit_base - b.credit_base) FILTER (WHERE $1::date IS NOT NULL AND b.journal_date < $1), 0) AS opening,
+                coalesce(sum(b.debit_base) FILTER (WHERE $1::date IS NULL OR b.journal_date >= $1), 0) AS debit,
+                coalesce(sum(b.credit_base) FILTER (WHERE $1::date IS NULL OR b.journal_date >= $1), 0) AS credit
+           FROM account_daily_balances b WHERE $2::date IS NULL OR b.journal_date <= $2
+          GROUP BY b.account_id)
        SELECT a.id, a.code, a.name, a.nature, g.code AS "groupCode", g.name AS "groupName",
               coalesce(m.opening, 0)::text AS opening, coalesce(m.debit, 0)::text AS debit, coalesce(m.credit, 0)::text AS credit,
               (coalesce(m.opening, 0) + coalesce(m.debit, 0) - coalesce(m.credit, 0))::text AS closing
@@ -528,11 +566,10 @@ export async function ledgerModule(app: FastifyInstance, { core }: { core: Core 
         WHERE $3 OR m.account_id IS NOT NULL
         ORDER BY a.code`, [from, to, all])).rows;
     const t = (await w.c.query(
-      `SELECT coalesce(sum(l.debit_base) FILTER (WHERE $1::date IS NULL OR j.journal_date >= $1), 0)::text AS debit,
-              coalesce(sum(l.credit_base) FILTER (WHERE $1::date IS NULL OR j.journal_date >= $1), 0)::text AS credit,
-              coalesce(sum(l.debit_base - l.credit_base), 0)::text AS net
-         FROM journal_lines l JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
-        WHERE j.state IN ('posted', 'reversed') AND ($2::date IS NULL OR j.journal_date <= $2)`, [from, to])).rows[0];
+      `SELECT coalesce(sum(debit_base) FILTER (WHERE $1::date IS NULL OR journal_date >= $1), 0)::text AS debit,
+              coalesce(sum(credit_base) FILTER (WHERE $1::date IS NULL OR journal_date >= $1), 0)::text AS credit,
+              coalesce(sum(debit_base - credit_base), 0)::text AS net
+         FROM account_daily_balances WHERE $2::date IS NULL OR journal_date <= $2`, [from, to])).rows[0];
     const closingDebit = rows.filter((r) => toUnits(r.closing, 4) > 0n).reduce((s, r) => s + toUnits(r.closing, 4), 0n);
     const closingCredit = rows.filter((r) => toUnits(r.closing, 4) < 0n).reduce((s, r) => s - toUnits(r.closing, 4), 0n);
     const base = await baseCurrency(w.c);

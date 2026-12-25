@@ -229,6 +229,8 @@ describe('least-privilege database roles', () => {
       cost_centers: 'INSERT,SELECT', dimension_types: 'INSERT,SELECT', dimension_values: 'INSERT,SELECT', fiscal_years: 'INSERT,SELECT',
       periods: 'INSERT,SELECT', voucher_series: 'SELECT', journals: 'DELETE,INSERT,SELECT', journal_lines: 'DELETE,INSERT,SELECT',
       journal_line_dimensions: 'DELETE,INSERT,SELECT',
+      // report totals: written only by the ledger engine at commit (journal_daily_totals)
+      account_daily_balances: 'SELECT', journal_daily_counts: 'SELECT',
       // S220 inventory: the stock ledger, layers, balances and reservations are engine-only (rar_stock);
       // DELETE on stock documents is limited to drafts by stock_doc_guard / stock_line_guard
       // S290: inventory_settings only by column (adjustment account); thresholds change via finance_threshold_apply

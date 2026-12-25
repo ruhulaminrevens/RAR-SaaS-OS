@@ -107,7 +107,7 @@ async function creditExposure(c: pg.PoolClient, customerId: string, exceptOrder:
     `WITH ar AS (
        SELECT coalesce(sum(l.debit_base - l.credit_base), 0) AS v FROM journal_lines l
          JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id JOIN accounts a ON a.tenant_id = l.tenant_id AND a.id = l.account_id
-        WHERE j.state IN ('posted', 'reversed') AND a.control_kind = 'receivable' AND l.party_id = $1),
+        WHERE j.state IN ('posted', 'reversed') AND a.control_kind = 'receivable' AND l.company_id = current_company() AND l.party_id = $1),
      open AS (
        SELECT coalesce(sum(round(greatest(ol.quantity - coalesce(inv.q, 0), 0) * ol.unit_price
                 * CASE WHEN o.net_total > 0 THEN o.gross_total / o.net_total ELSE 1 END, 2)), 0) AS v
