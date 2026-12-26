@@ -6,6 +6,7 @@ import { api, errorText } from '../../lib/api.ts';
 import { fromUnits, isDecimal, money, sumDec, toUnits } from '../../lib/decimal.ts';
 import { fmtDate, useLoad } from '../../lib/useLoad.ts';
 import { Feedback, History, Pager, randomKey, today, useAction, type Paged } from './ui.tsx';
+import { PartyStatus } from './PartyStatus.tsx';
 
 interface Group { id: string; code: string; name: string; nature: string; parentId: string | null }
 interface Account { id: string; code: string; name: string; groupId: string; groupCode: string; nature: string; controlKind: string; allowManual: boolean; currency: string | null; requiresCostCenter: boolean; systemRole: string | null; state: string; version: number; balance: string }
@@ -243,6 +244,19 @@ function LinesEditor({ lines, setLines, lk, scale, manualOnly }: { lines: Line[]
   );
 }
 
+/** Balance and credit position of every customer and supplier on the lines; amounts are added only in the base currency. */
+function JournalParties({ lines, lk, inBase }: { lines: Line[]; lk: Lookups; inBase: boolean }) {
+  const kind = (l: Line) => lk.accounts.find((x) => x.id === l.accountId)?.controlKind;
+  const net = (ls: Line[]) => fromUnits(toUnits(sumDec(ls.map((l) => l.debit), 4), 4) - toUnits(sumDec(ls.map((l) => l.credit), 4), 4), 4);
+  const ids = [...new Set(lines.map((l) => l.partyId).filter(Boolean))];
+  return <>{ids.map((id) => {
+    const own = inBase ? lines.filter((l) => l.partyId === id) : [];
+    return (
+      <div key={id}><h3>{lk.parties.find((p) => p.id === id)?.name}</h3>
+        <PartyStatus partyId={id} balance={net(own)} credit={net(own.filter((l) => kind(l) === 'receivable'))} /></div>);
+  })}</>;
+}
+
 const toBody = (lines: Line[]) => lines.filter((l) => l.accountId && (l.debit || l.credit)).map((l) => ({
   accountId: l.accountId, partyId: l.partyId || null, costCenterId: l.costCenterId || null, description: l.description || null,
   ...(l.debit ? { debit: l.debit.trim() } : {}), ...(l.credit ? { credit: l.credit.trim() } : {}),
@@ -288,6 +302,7 @@ function JournalEditor({ existing, onDone }: { existing?: JournalDetailData; onD
           <label style={{ gridColumn: 'span 2' }}>Narration<input required maxLength={500} value={head.narration} onChange={(e) => setHead({ ...head, narration: e.target.value })} /></label>
         </div>
         <LinesEditor lines={lines} setLines={setLines} lk={lk} scale={scale} manualOnly />
+        <JournalParties lines={lines} lk={lk} inBase={currency === lk.base} />
         <Feedback error={a.error} />
         <div className="row"><button type="submit" disabled={a.busy}>Save draft</button><button type="button" className="primary" disabled={a.busy} onClick={() => void save(true)}>Save and post</button>
           <button type="button" onClick={() => (onDone ? onDone() : nav('/accounting/journal-vouchers'))}>Cancel</button></div>

@@ -1,5 +1,5 @@
 // S300 purchase and S310 sales screens: purchase orders (maker-checker, partial receipt), goods receipts, 3-way
-// matching, supplier bills, purchase returns; sales orders (list price, credit check, reservation, partial delivery),
+// matching, supplier bills, purchase returns; sales orders (list price, credit warning, reservation, partial delivery),
 // deliveries, sales invoices and sales returns. Every posted document links its journal; the server does all checks.
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -7,6 +7,8 @@ import { money } from '../../lib/decimal.ts';
 import { fmtDate, useLoad } from '../../lib/useLoad.ts';
 import { Feedback, History, Pager, randomKey, today, useAction, type Paged } from './ui.tsx';
 import { ItemPicker, qty, WarehouseSelect, type Item } from './Inventory.tsx';
+import { PartyStatus } from './PartyStatus.tsx';
+import { defaultUnit, inBaseUnit, Quantity, UnitSelect, type ItemUnit } from './units.tsx';
 
 const STATE: Record<string, string> = { draft: 'Draft', approved: 'Approved', closed: 'Closed', cancelled: 'Cancelled', posted: 'Posted', reversed: 'Reversed', pending_approval: 'Waiting for approval' };
 const PROGRESS: Record<string, string> = { none: 'Not yet', partial: 'Partly', full: 'Fully' };
@@ -74,18 +76,19 @@ function ReasonAction({ label, path, ok, onDone, withDate }: { label: string; pa
 // ---------------------------------------------------------------------------------------------------
 // Order editor (purchase and sales)
 // ---------------------------------------------------------------------------------------------------
-interface OrderLine { item: Item | null; quantity: string; unitPrice: string; reason: string }
-const blank = (): OrderLine => ({ item: null, quantity: '', unitPrice: '', reason: '' });
+interface OrderLine { item: Item | null; uomId: string; quantity: string; unitPrice: string; reason: string }
+const blank = (): OrderLine => ({ item: null, uomId: '', quantity: '', unitPrice: '', reason: '' });
 interface OrderDetailBase { id: string; number: string; warehouseId: string; warehouseCode: string; date: string; narration: string; state: string; netTotal: string; taxTotal: string; grossTotal: string; createdBy: string; approvedBy: string | null; approvedAt: string | null; closeReason: string | null; version: number }
 
-function OrderEditor({ kind, existing, onDone }: { kind: 'purchase' | 'sales'; existing?: OrderDetailBase & { supplierId?: string; customerId?: string; priceListId?: string | null; lines: { variantId: string; sku: string; name: string; quantity: string; unitPrice: string; listPrice?: string | null; priceOverrideReason?: string | null }[] }; onDone?: () => void }) {
+function OrderEditor({ kind, existing, onDone }: { kind: 'purchase' | 'sales'; existing?: OrderDetailBase & { supplierId?: string; customerId?: string; priceListId?: string | null; lines: { variantId: string; sku: string; name: string; quantity: string; uomId: string | null; enteredQuantity: string | null; units: ItemUnit[]; unitPrice: string; listPrice?: string | null; priceOverrideReason?: string | null }[] }; onDone?: () => void }) {
   const nav = useNavigate(); const a = useAction();
   const base = kind === 'purchase' ? '/purchase/orders' : '/sales/orders';
   const page = kind === 'purchase' ? '/purchase/purchase-orders' : '/sales/sales-orders';
   const [head, setHead] = useState({ partyId: existing?.supplierId ?? existing?.customerId ?? '', warehouseId: existing?.warehouseId ?? '', date: existing?.date.slice(0, 10) ?? today(), narration: existing?.narration ?? '', priceListId: existing?.priceListId ?? '' });
   const lists = useLoad<{ items: { id: string; code: string; name: string; listType: string }[] }>(kind === 'sales' ? '/price-lists' : null);
   const [lines, setLines] = useState<OrderLine[]>(existing
-    ? existing.lines.map((l) => ({ item: { id: l.variantId, sku: l.sku, name: l.name, baseUomId: '', baseUom: '', valuationMethod: null, configured: true, uoms: null }, quantity: l.quantity,
+    ? existing.lines.map((l) => ({ item: { id: l.variantId, sku: l.sku, name: l.name, baseUomId: l.units[0]!.id, baseUom: l.units[0]!.code, valuationMethod: null, configured: true, uoms: l.units },
+      uomId: l.uomId ?? l.units[0]!.id, quantity: l.enteredQuantity ?? l.quantity,
       unitPrice: kind === 'sales' && !l.priceOverrideReason ? '' : l.unitPrice, reason: l.priceOverrideReason ?? '' }))
     : [blank()]);
   const set = (i: number, p: Partial<OrderLine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...p } : l)));
@@ -93,7 +96,7 @@ function OrderEditor({ kind, existing, onDone }: { kind: 'purchase' | 'sales'; e
     const body = {
       [kind === 'purchase' ? 'supplierId' : 'customerId']: head.partyId, warehouseId: head.warehouseId, date: head.date, narration: head.narration,
       ...(kind === 'sales' && head.priceListId ? { priceListId: head.priceListId } : {}),
-      lines: lines.filter((l) => l.item).map((l) => ({ variantId: l.item!.id, quantity: l.quantity.trim(),
+      lines: lines.filter((l) => l.item).map((l) => ({ variantId: l.item!.id, uomId: l.uomId, quantity: l.quantity.trim(),
         ...(l.unitPrice.trim() ? { unitPrice: l.unitPrice.trim() } : {}), ...(kind === 'sales' && l.unitPrice.trim() ? { priceOverrideReason: l.reason.trim() || undefined } : {}) })),
     };
     if (existing) { if (await a.run(`${base}/${existing.id}`, { method: 'PUT', body, headers: { 'if-match': `"${existing.version}"` } })) onDone?.(); return; }
@@ -103,8 +106,8 @@ function OrderEditor({ kind, existing, onDone }: { kind: 'purchase' | 'sales'; e
   return (
     <>
       <div className="page-head"><div><h1>{existing ? `Edit draft ${existing.number}` : kind === 'purchase' ? 'New purchase order' : 'New sales order'}</h1>
-        <p className="muted">{kind === 'purchase' ? 'Quantities are in the item’s base unit. Someone other than you approves the order before goods can be received.'
-          : 'Prices come from the customer’s price list. Another price needs the price-override permission and a reason. Approval checks the credit limit and reserves the stock.'}</p></div></div>
+        <p className="muted">{kind === 'purchase' ? 'Enter pieces or cartons; the price is per piece (base unit). Someone other than you approves the order before goods can be received.'
+          : 'Prices come from the customer’s price list. The price is per piece (base unit), also when you enter cartons. Another price needs the price-override permission and a reason. Approval reserves the stock.'}</p></div></div>
       <form className="panel stack" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div className="form-cols">
           <PartySelect kind={kind === 'purchase' ? 'supplier' : 'customer'} value={head.partyId} onChange={(v) => setHead({ ...head, partyId: v })} />
@@ -114,12 +117,15 @@ function OrderEditor({ kind, existing, onDone }: { kind: 'purchase' | 'sales'; e
             <option value="">Customer’s default</option>{lists.data?.items.filter((l) => l.listType !== 'purchase').map((l) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}</select></label>}
           <label>Narration<input required maxLength={500} value={head.narration} onChange={(e) => setHead({ ...head, narration: e.target.value })} /></label>
         </div>
-        <div className="table-wrap"><table className="table lines" aria-label="Order lines"><thead><tr><th>Item</th><th className="num">Quantity</th>
+        <PartyStatus partyId={head.partyId} />
+        <div className="table-wrap"><table className="table lines" aria-label="Order lines"><thead><tr><th>Item</th><th className="num">Quantity</th><th className="unit">Unit</th>
           <th className="num">{kind === 'purchase' ? 'Unit price' : 'Unit price (blank = list price)'}</th>{kind === 'sales' && <th>Override reason</th>}<th /></tr></thead>
           <tbody>{lines.map((l, i) => (
             <tr key={i}>
-              <td><ItemPicker label={`Line ${i + 1} item`} value={l.item} onChange={(it) => set(i, { item: it })} /></td>
-              <td className="num"><input aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={l.quantity} onChange={(e) => set(i, { quantity: e.target.value })} /></td>
+              <td><ItemPicker label={`Line ${i + 1} item`} value={l.item} onChange={(it) => set(i, { item: it, uomId: it?.id === l.item?.id ? l.uomId : it?.baseUomId ?? '' })} /></td>
+              <td className="num"><input aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={l.quantity} onChange={(e) => set(i, { quantity: e.target.value })} />
+                <BaseHint quantity={l.quantity} uomId={l.uomId} units={l.item?.uoms} /></td>
+              <td className="unit"><UnitSelect label={`Line ${i + 1} unit`} units={l.item?.uoms} value={l.uomId} onChange={(uomId) => set(i, { uomId })} /></td>
               <td className="num"><input aria-label={`Line ${i + 1} unit price`} inputMode="decimal" value={l.unitPrice} onChange={(e) => set(i, { unitPrice: e.target.value })} /></td>
               {kind === 'sales' && <td><input aria-label={`Line ${i + 1} override reason`} disabled={!l.unitPrice.trim()} value={l.reason} onChange={(e) => set(i, { reason: e.target.value })} /></td>}
               <td><button type="button" aria-label={`Remove line ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, j) => j !== i))}>×</button></td>
@@ -132,22 +138,34 @@ function OrderEditor({ kind, existing, onDone }: { kind: 'purchase' | 'sales'; e
   );
 }
 
+/** "= 240 PCS" below a quantity entered in another unit. */
+function BaseHint({ quantity, uomId, units }: { quantity: string; uomId: string | undefined; units: ItemUnit[] | null | undefined }) {
+  const b = inBaseUnit(quantity, uomId, units);
+  return b ? <span className="muted small nowrap block">= {b}</span> : null;
+}
+
+type Entered = Record<string, { quantity: string; uomId: string }>;
 /** Quantity entry against open lines (receive, deliver, bill, invoice, return). */
-function QtyLines<L extends { id: string }>({ rows, open, describe, values, setValues, label }: { rows: L[]; open: (l: L) => string; describe: (l: L) => ReactNode; values: Record<string, string>; setValues: (v: Record<string, string>) => void; label: string }) {
+function QtyLines<L extends { id: string; units: ItemUnit[] }>({ rows, open, describe, values, setValues, label }: { rows: L[]; open: (l: L) => string; describe: (l: L) => ReactNode; values: Entered; setValues: (v: Entered) => void; label: string }) {
   return (
-    <div className="table-wrap"><table className="table lines" aria-label={label}><thead><tr><th>Line</th><th className="num">Open</th><th className="num">Quantity now</th></tr></thead>
-      <tbody>{rows.map((l, i) => (
-        <tr key={l.id}><td>{describe(l)}</td><td className="num">{qty(open(l))}</td>
-          <td className="num"><input aria-label={`${label} ${i + 1} quantity`} inputMode="decimal" value={values[l.id] ?? ''} onChange={(e) => setValues({ ...values, [l.id]: e.target.value })} /></td></tr>))}</tbody></table></div>
+    <div className="table-wrap"><table className="table lines" aria-label={label}><thead><tr><th>Line</th><th className="num">Open</th><th className="num">Quantity now</th><th className="unit">Unit</th></tr></thead>
+      <tbody>{rows.map((l, i) => {
+        const v = values[l.id] ?? { quantity: '', uomId: defaultUnit(l.units) };
+        const set = (p: Partial<typeof v>) => setValues({ ...values, [l.id]: { ...v, ...p } });
+        return (
+          <tr key={l.id}><td>{describe(l)}</td><td className="num"><Quantity value={open(l)} units={l.units} /></td>
+            <td className="num"><input aria-label={`${label} ${i + 1} quantity`} inputMode="decimal" value={v.quantity} onChange={(e) => set({ quantity: e.target.value })} /><BaseHint quantity={v.quantity} uomId={v.uomId} units={l.units} /></td>
+            <td className="unit"><UnitSelect label={`${label} ${i + 1} unit`} units={l.units} value={v.uomId} onChange={(uomId) => set({ uomId })} /></td></tr>);
+      })}</tbody></table></div>
   );
 }
-const picked = (values: Record<string, string>, key: string) => Object.entries(values).filter(([, v]) => v.trim() && Number(v) !== 0).map(([id, v]) => ({ [key]: id, quantity: v.trim() }));
+const picked = (values: Entered, key: string) => Object.entries(values).filter(([, v]) => v.quantity.trim() && Number(v.quantity) !== 0).map(([id, v]) => ({ [key]: id, quantity: v.quantity.trim(), uomId: v.uomId }));
 
 // ---------------------------------------------------------------------------------------------------
 // Purchase orders and goods receipts
 // ---------------------------------------------------------------------------------------------------
 interface PoRow { id: string; number: string; date: string; state: string; supplierName: string; warehouseCode: string; grossTotal: string; received: string }
-interface PoLine { id: string; lineNo: number; variantId: string; sku: string; name: string; quantity: string; unitPrice: string; net: string; taxCode: string | null; received: string; openQuantity: string }
+interface PoLine { id: string; uomId: string | null; enteredQuantity: string | null; units: ItemUnit[]; lineNo: number; variantId: string; sku: string; name: string; quantity: string; unitPrice: string; net: string; taxCode: string | null; received: string; openQuantity: string }
 interface PoDetail extends OrderDetailBase { supplierId: string; supplierCode: string; supplierName: string; lines: PoLine[]; receipts: { id: string; number: string; date: string; state: string; value: string }[]; can: { edit: boolean; approve: boolean; cancel: boolean; close: boolean; receive: boolean } }
 
 export function PurchaseOrdersPage() {
@@ -177,7 +195,7 @@ function PurchaseOrderDetail({ id }: { id: string }) {
   const { data, error, reload } = useLoad<PoDetail>(`/purchase/orders/${id}`);
   const nav = useNavigate(); const a = useAction();
   const [editing, setEditing] = useState(false);
-  const [recv, setRecv] = useState<Record<string, string>>({});
+  const [recv, setRecv] = useState<Entered>({});
   const [recvDate, setRecvDate] = useState(today());
   const [key, setKey] = useState(randomKey('grn'));
   if (!data) return <Loading error={error} />;
@@ -191,8 +209,9 @@ function PurchaseOrderDetail({ id }: { id: string }) {
       <section className="panel">
         <p>{data.narration}{data.closeReason && <> · <em>{data.closeReason}</em></>}</p>
         <div className="table-wrap"><table className="table" aria-label="Purchase order lines"><thead><tr><th>#</th><th>Item</th><th className="num">Ordered</th><th className="num">Unit price</th><th>Tax</th><th className="num">Net</th><th className="num">Received</th><th className="num">Open</th></tr></thead>
-          <tbody>{data.lines.map((l) => <tr key={l.id}><td>{l.lineNo}</td><td>{l.sku} · {l.name}</td><td className="num">{qty(l.quantity)}</td><td className="num">{money(l.unitPrice, 4)}</td><td>{l.taxCode ?? '—'}</td><td className="num">{money(l.net)}</td><td className="num">{qty(l.received)}</td><td className="num">{qty(l.openQuantity)}</td></tr>)}</tbody>
+          <tbody>{data.lines.map((l) => <tr key={l.id}><td>{l.lineNo}</td><td>{l.sku} · {l.name}</td><td className="num"><Quantity value={l.quantity} units={l.units} /></td><td className="num">{money(l.unitPrice, 4)}</td><td>{l.taxCode ?? '—'}</td><td className="num">{money(l.net)}</td><td className="num"><Quantity value={l.received} units={l.units} /></td><td className="num"><Quantity value={l.openQuantity} units={l.units} /></td></tr>)}</tbody>
           <tfoot><tr><td colSpan={5}>Net {money(data.netTotal)} · VAT {money(data.taxTotal)}</td><td className="num" data-testid="po-total" colSpan={3}>{money(data.grossTotal)}</td></tr></tfoot></table></div>
+        {data.state === 'draft' && <PartyStatus partyId={data.supplierId} />}
         <div className="row">
           {data.can.edit && <button onClick={() => setEditing(true)}>Edit draft</button>}
           {data.can.approve && <button className="primary" disabled={a.busy} onClick={async () => { if (await a.run(`/purchase/orders/${id}/actions/approve`, { method: 'POST', body: {} }, () => 'Approved.')) reload(); }}>Approve</button>}
@@ -211,6 +230,7 @@ function PurchaseOrderDetail({ id }: { id: string }) {
         }}>
           <h2>Receive goods</h2>
           <label>Receipt date<input type="date" required value={recvDate} onChange={(e) => setRecvDate(e.target.value)} /></label>
+          <PartyStatus partyId={data.supplierId} />
           <QtyLines label="Receive line" rows={open} open={(l) => l.openQuantity} describe={(l) => `${l.lineNo}. ${l.sku} · ${l.name}`} values={recv} setValues={setRecv} />
           <button className="primary" disabled={a.busy || picked(recv, 'x').length === 0}>Post goods receipt</button>
         </form>
@@ -240,7 +260,7 @@ function GoodsReceiptList() {
   );
 }
 interface GrnDetail { id: string; number: string; orderId: string; orderNumber: string; supplierCode: string; supplierName: string; warehouseCode: string; date: string; state: string; value: string; journalId: string | null; voucherNo: string | null; createdBy: string;
-  lines: { id: string; lineNo: number; sku: string; name: string; quantity: string; unitCost: string; value: string; billed: string; returned: string; openToBill: string }[]; can: { bill: boolean; return: boolean } }
+  lines: { id: string; lineNo: number; sku: string; name: string; units: ItemUnit[]; quantity: string; unitCost: string; value: string; billed: string; returned: string; openToBill: string }[]; can: { bill: boolean; return: boolean } }
 function GoodsReceiptDetail({ id }: { id: string }) {
   const { data, error } = useLoad<GrnDetail>(`/purchase/receipts/${id}`);
   if (!data) return <Loading error={error} />;
@@ -251,7 +271,7 @@ function GoodsReceiptDetail({ id }: { id: string }) {
       <section className="panel">
         <Journal id={data.journalId} no={data.voucherNo} label="Inventory journal" />
         <div className="table-wrap"><table className="table" aria-label="Receipt lines"><thead><tr><th>#</th><th>Item</th><th className="num">Received</th><th className="num">Unit cost</th><th className="num">Value</th><th className="num">Billed</th><th className="num">Returned</th><th className="num">Open to bill</th></tr></thead>
-          <tbody>{data.lines.map((l) => <tr key={l.id}><td>{l.lineNo}</td><td>{l.sku} · {l.name}</td><td className="num">{qty(l.quantity)}</td><td className="num">{money(l.unitCost, 4)}</td><td className="num">{money(l.value)}</td><td className="num">{qty(l.billed)}</td><td className="num">{qty(l.returned)}</td><td className="num">{qty(l.openToBill)}</td></tr>)}</tbody>
+          <tbody>{data.lines.map((l) => <tr key={l.id}><td>{l.lineNo}</td><td>{l.sku} · {l.name}</td><td className="num"><Quantity value={l.quantity} units={l.units} /></td><td className="num">{money(l.unitCost, 4)}</td><td className="num">{money(l.value)}</td><td className="num"><Quantity value={l.billed} units={l.units} /></td><td className="num"><Quantity value={l.returned} units={l.units} /></td><td className="num"><Quantity value={l.openToBill} units={l.units} /></td></tr>)}</tbody>
           <tfoot><tr><td colSpan={4}>Total</td><td className="num" data-testid="grn-total">{money(data.value)}</td><td colSpan={3} /></tr></tfoot></table></div>
         <div className="row">{data.can.bill && <Link to="/purchase/supplier-bills/new"><button>Book supplier bill</button></Link>}{data.can.return && <Link to="/purchase/purchase-returns/new"><button>Return goods</button></Link>}</div>
       </section>
@@ -262,7 +282,7 @@ function GoodsReceiptDetail({ id }: { id: string }) {
 // ---------------------------------------------------------------------------------------------------
 // Three-way matching, supplier bills, purchase returns
 // ---------------------------------------------------------------------------------------------------
-interface MatchRow { receiptLineId: string; receiptNumber: string; date: string; orderNumber: string; supplierId: string; supplierCode: string; sku: string; name: string; ordered: string; orderPrice: string; received: string; billed: string; returned: string; openToBill: string }
+interface MatchRow { receiptLineId: string; units: ItemUnit[]; receiptNumber: string; date: string; orderNumber: string; supplierId: string; supplierCode: string; sku: string; name: string; ordered: string; orderPrice: string; received: string; billed: string; returned: string; openToBill: string }
 export function MatchingPage() {
   const [show, setShow] = useState('open');
   const { data, error } = useLoad<{ items: MatchRow[] }>(`/purchase/matching?show=${show}`);
@@ -273,7 +293,7 @@ export function MatchingPage() {
         <div className="toolbar"><label>Show<select value={show} onChange={(e) => setShow(e.target.value)}><option value="open">Not fully billed</option><option value="all">All receipts</option></select></label></div>
         {error && <p className="error">{error}</p>}
         <div className="table-wrap"><table className="table" aria-label="Three-way matching"><thead><tr><th>Receipt</th><th>Order</th><th>Supplier</th><th>Item</th><th className="num">Ordered</th><th className="num">Order price</th><th className="num">Received</th><th className="num">Returned</th><th className="num">Billed</th><th className="num">Open to bill</th></tr></thead>
-          <tbody>{data?.items.map((r) => <tr key={r.receiptLineId}><td>{r.receiptNumber}</td><td>{r.orderNumber}</td><td>{r.supplierCode}</td><td>{r.sku} · {r.name}</td><td className="num">{qty(r.ordered)}</td><td className="num">{money(r.orderPrice, 4)}</td><td className="num">{qty(r.received)}</td><td className="num">{qty(r.returned)}</td><td className="num">{qty(r.billed)}</td><td className="num">{qty(r.openToBill)}</td></tr>)}</tbody></table></div>
+          <tbody>{data?.items.map((r) => <tr key={r.receiptLineId}><td>{r.receiptNumber}</td><td>{r.orderNumber}</td><td>{r.supplierCode}</td><td>{r.sku} · {r.name}</td><td className="num"><Quantity value={r.ordered} units={r.units} /></td><td className="num">{money(r.orderPrice, 4)}</td><td className="num"><Quantity value={r.received} units={r.units} /></td><td className="num"><Quantity value={r.returned} units={r.units} /></td><td className="num"><Quantity value={r.billed} units={r.units} /></td><td className="num"><Quantity value={r.openToBill} units={r.units} /></td></tr>)}</tbody></table></div>
         {data && data.items.length === 0 && <p className="muted">Everything received has been billed.</p>}
       </section>
     </>
@@ -303,7 +323,7 @@ function BillList() {
 function BillEditor() {
   const nav = useNavigate(); const a = useAction();
   const [head, setHead] = useState({ supplierId: '', supplierRef: '', date: today(), narration: '' });
-  const [vals, setVals] = useState<Record<string, string>>({});
+  const [vals, setVals] = useState<Entered>({});
   const [key] = useState(randomKey('bill'));
   const { data } = useLoad<{ items: MatchRow[] }>(head.supplierId ? `/purchase/matching?supplierId=${head.supplierId}&show=open` : null);
   return (
@@ -319,6 +339,7 @@ function BillEditor() {
           <label>Supplier invoice number<input required maxLength={100} value={head.supplierRef} onChange={(e) => setHead({ ...head, supplierRef: e.target.value })} /></label>
           <label>Bill date<input type="date" required value={head.date} onChange={(e) => setHead({ ...head, date: e.target.value })} /></label>
         </div>
+        <PartyStatus partyId={head.supplierId} />
         {data && <QtyLines label="Bill line" rows={data.items.map((m) => ({ ...m, id: m.receiptLineId }))} open={(m) => m.openToBill} values={vals} setValues={setVals}
           describe={(m) => `${m.receiptNumber} · ${m.sku} · ${m.name} @ ${money(m.orderPrice, 4)}`} />}
         {data && data.items.length === 0 && <p className="muted">Nothing from this supplier is waiting to be billed.</p>}
@@ -329,7 +350,7 @@ function BillEditor() {
   );
 }
 interface InvoiceLike { id: string; number: string; date: string; dueDate: string; netTotal: string; taxTotal: string; grossTotal: string; state: string; journalId: string | null; voucherNo: string | null; reversalJournalId: string | null; reversalVoucherNo: string | null; reversalReason: string | null; createdBy: string;
-  lines: { lineNo: number; sku: string; name: string; quantity: string; unitPrice: string; taxRate: string; net: string; tax: string; gross: string; receiptNumber?: string; deliveryNumber?: string }[]; can: { reverse: boolean } }
+  lines: { lineNo: number; sku: string; name: string; units: ItemUnit[]; quantity: string; unitPrice: string; taxRate: string; net: string; tax: string; gross: string; receiptNumber?: string; deliveryNumber?: string }[]; can: { reverse: boolean } }
 function InvoiceLikeDetail({ title, sub, data, reload, reversePath }: { title: string; sub: ReactNode; data: InvoiceLike; reload: () => void; reversePath: string }) {
   return (
     <>
@@ -338,7 +359,7 @@ function InvoiceLikeDetail({ title, sub, data, reload, reversePath }: { title: s
         <Journal id={data.journalId} no={data.voucherNo} />
         {data.reversalVoucherNo && <p>Reversed by <Link to={`/accounting/journal-vouchers/${data.reversalJournalId}`}>{data.reversalVoucherNo}</Link> ({data.reversalReason}). The number is not reused.</p>}
         <div className="table-wrap"><table className="table" aria-label="Lines"><thead><tr><th>#</th><th>Source</th><th>Item</th><th className="num">Quantity</th><th className="num">Unit price</th><th className="num">VAT %</th><th className="num">Net</th><th className="num">VAT</th><th className="num">Gross</th></tr></thead>
-          <tbody>{data.lines.map((l) => <tr key={l.lineNo}><td>{l.lineNo}</td><td>{l.receiptNumber ?? l.deliveryNumber}</td><td>{l.sku} · {l.name}</td><td className="num">{qty(l.quantity)}</td><td className="num">{money(l.unitPrice, 4)}</td><td className="num">{qty(l.taxRate)}</td><td className="num">{money(l.net)}</td><td className="num">{money(l.tax)}</td><td className="num">{money(l.gross)}</td></tr>)}</tbody>
+          <tbody>{data.lines.map((l) => <tr key={l.lineNo}><td>{l.lineNo}</td><td>{l.receiptNumber ?? l.deliveryNumber}</td><td>{l.sku} · {l.name}</td><td className="num"><Quantity value={l.quantity} units={l.units} /></td><td className="num">{money(l.unitPrice, 4)}</td><td className="num">{qty(l.taxRate)}</td><td className="num">{money(l.net)}</td><td className="num">{money(l.tax)}</td><td className="num">{money(l.gross)}</td></tr>)}</tbody>
           <tfoot><tr><td colSpan={6}>Total</td><td className="num">{money(data.netTotal)}</td><td className="num">{money(data.taxTotal)}</td><td className="num" data-testid="doc-total">{money(data.grossTotal)}</td></tr></tfoot></table></div>
         {data.can.reverse && <ReasonAction label="Reverse" withDate path={reversePath} onDone={reload}
           ok={(r) => (r.state === 'pending_approval' ? 'Sent for approval: at or above the approval threshold another authorized person must approve the reversal.' : 'Reversed.')} />}
@@ -354,7 +375,7 @@ function BillDetail({ id }: { id: string }) {
 
 interface ReturnRow { id: string; number: string; date: string; reason: string; supplierName?: string; customerName?: string; debitNote?: string; creditNote?: string; stockValue: string; voucherNo: string | null }
 interface ReturnDetail { id: string; number: string; date: string; reason: string; supplierCode?: string; supplierName?: string; customerCode?: string; customerName?: string; netTotal: string; taxTotal: string; grossTotal: string; stockValue: string; journalId: string | null; voucherNo: string | null; createdBy: string;
-  lines: { lineNo: number; receiptNumber?: string; deliveryNumber?: string; sku: string; name: string; quantity: string; creditedQuantity: string; unitPrice: string; net: string; tax: string; gross: string; stockValue: string | null }[] }
+  lines: { lineNo: number; receiptNumber?: string; deliveryNumber?: string; sku: string; name: string; units: ItemUnit[]; quantity: string; creditedQuantity: string; unitPrice: string; net: string; tax: string; gross: string; stockValue: string | null }[] }
 function ReturnView({ kind, id }: { kind: 'purchase' | 'sales'; id: string }) {
   const { data, error } = useLoad<ReturnDetail>(`/${kind}/returns/${id}`);
   if (!data) return <Loading error={error} />;
@@ -367,7 +388,7 @@ function ReturnView({ kind, id }: { kind: 'purchase' | 'sales'; id: string }) {
         <Journal id={data.journalId} no={data.voucherNo} />
         <p>Stock value {money(data.stockValue)} · {note} <strong data-testid="note-total">{money(data.grossTotal)}</strong> (net {money(data.netTotal)}, VAT {money(data.taxTotal)})</p>
         <div className="table-wrap"><table className="table" aria-label="Return lines"><thead><tr><th>#</th><th>Source</th><th>Item</th><th className="num">Returned</th><th className="num">On {note.toLowerCase()}</th><th className="num">Unit price</th><th className="num">Gross</th><th className="num">Stock value</th></tr></thead>
-          <tbody>{data.lines.map((l) => <tr key={l.lineNo}><td>{l.lineNo}</td><td>{l.receiptNumber ?? l.deliveryNumber}</td><td>{l.sku} · {l.name}</td><td className="num">{qty(l.quantity)}</td><td className="num">{qty(l.creditedQuantity)}</td><td className="num">{money(l.unitPrice, 4)}</td><td className="num">{money(l.gross)}</td><td className="num">{money(l.stockValue)}</td></tr>)}</tbody></table></div>
+          <tbody>{data.lines.map((l) => <tr key={l.lineNo}><td>{l.lineNo}</td><td>{l.receiptNumber ?? l.deliveryNumber}</td><td>{l.sku} · {l.name}</td><td className="num"><Quantity value={l.quantity} units={l.units} /></td><td className="num"><Quantity value={l.creditedQuantity} units={l.units} /></td><td className="num">{money(l.unitPrice, 4)}</td><td className="num">{money(l.gross)}</td><td className="num">{money(l.stockValue)}</td></tr>)}</tbody></table></div>
       </section>
     </>
   );
@@ -392,7 +413,7 @@ function ReturnList({ kind }: { kind: 'purchase' | 'sales' }) {
 function ReturnEditor({ kind }: { kind: 'purchase' | 'sales' }) {
   const nav = useNavigate(); const a = useAction();
   const [head, setHead] = useState({ partyId: '', date: today(), reason: '' });
-  const [vals, setVals] = useState<Record<string, string>>({});
+  const [vals, setVals] = useState<Entered>({});
   const [key] = useState(randomKey('ret'));
   const page = kind === 'purchase' ? '/purchase/purchase-returns' : '/sales/returns';
   const src = useLoad<{ items: (MatchRow & InvRow)[] }>(head.partyId
@@ -414,6 +435,7 @@ function ReturnEditor({ kind }: { kind: 'purchase' | 'sales' }) {
           <label>Return date<input type="date" required value={head.date} onChange={(e) => setHead({ ...head, date: e.target.value })} /></label>
           <label>Reason<input required minLength={3} maxLength={300} value={head.reason} onChange={(e) => setHead({ ...head, reason: e.target.value })} /></label>
         </div>
+        <PartyStatus partyId={head.partyId} />
         {src.data && <QtyLines label="Return line" rows={rows} open={(r) => r.open} describe={(r) => r.label} values={vals} setValues={setVals} />}
         {src.data && rows.length === 0 && <p className="muted">Nothing to return for this {kind === 'purchase' ? 'supplier' : 'customer'}.</p>}
         <Feedback error={a.error} />
@@ -433,7 +455,7 @@ export function PurchaseReturnsPage() {
 // Sales orders, deliveries, invoices, returns
 // ---------------------------------------------------------------------------------------------------
 interface SoRow { id: string; number: string; date: string; state: string; customerName: string; warehouseCode: string; grossTotal: string; delivered: string }
-interface SoLine { id: string; lineNo: number; variantId: string; sku: string; name: string; quantity: string; unitPrice: string; listPrice: string | null; priceOverrideReason: string | null; net: string; taxCode: string | null; delivered: string; openQuantity: string; reserved: string | null }
+interface SoLine { id: string; uomId: string | null; enteredQuantity: string | null; units: ItemUnit[]; lineNo: number; variantId: string; sku: string; name: string; quantity: string; unitPrice: string; listPrice: string | null; priceOverrideReason: string | null; net: string; taxCode: string | null; delivered: string; openQuantity: string; reserved: string | null }
 interface SoDetail extends OrderDetailBase { customerId: string; customerCode: string; priceListId: string | null; customerName: string; priceListCode: string | null; creditLimit: string | null; creditExposure: string | null; lines: SoLine[];
   deliveries: { id: string; number: string; date: string; state: string; cost: string }[]; can: { edit: boolean; approve: boolean; cancel: boolean; close: boolean; deliver: boolean } }
 
@@ -448,7 +470,7 @@ function SalesOrderList() {
   const l = useList<SoRow>(`/sales/orders?state=${state}`);
   return (
     <>
-      <div className="page-head"><div><h1>Sales orders</h1><p className="muted">Approval (by someone else) checks the credit limit and reserves the stock; deliveries can be partial.</p></div>
+      <div className="page-head"><div><h1>Sales orders</h1><p className="muted">Approval (by someone else) reserves the stock; deliveries can be partial. A crossed credit limit is shown as a warning.</p></div>
         {l.data?.can?.create && <Link to="/sales/sales-orders/new"><button className="primary">New sales order</button></Link>}</div>
       <section className="panel">
         <div className="toolbar"><label>State<select value={state} onChange={(e) => setState(e.target.value)}>{['all', 'draft', 'approved', 'closed', 'cancelled'].map((s) => <option key={s} value={s}>{STATE[s] ?? 'All'}</option>)}</select></label>{l.search}</div>
@@ -464,7 +486,7 @@ function SalesOrderDetail({ id }: { id: string }) {
   const { data, error, reload } = useLoad<SoDetail>(`/sales/orders/${id}`);
   const nav = useNavigate(); const a = useAction();
   const [editing, setEditing] = useState(false);
-  const [dv, setDv] = useState<Record<string, string>>({});
+  const [dv, setDv] = useState<Entered>({});
   const [dvDate, setDvDate] = useState(today());
   const [key, setKey] = useState(randomKey('dlv'));
   if (!data) return <Loading error={error} />;
@@ -477,15 +499,17 @@ function SalesOrderDetail({ id }: { id: string }) {
         <span className="status" data-testid="so-state">{STATE[data.state]}</span></div>
       <section className="panel">
         <p>{data.narration}{data.closeReason && <> · <em>{data.closeReason}</em></>}</p>
-        {data.creditLimit && <p className="small">Credit at approval: exposure {money(data.creditExposure, 4)} of limit {money(data.creditLimit)}</p>}
+        {data.creditLimit && <p className="small">Credit used at approval: {money(data.creditExposure)} of limit {money(data.creditLimit)}</p>}
         <div className="table-wrap"><table className="table" aria-label="Sales order lines"><thead><tr><th>#</th><th>Item</th><th className="num">Ordered</th><th className="num">Unit price</th><th>Tax</th><th className="num">Net</th><th className="num">Delivered</th><th className="num">Reserved</th></tr></thead>
-          <tbody>{data.lines.map((l) => <tr key={l.id}><td>{l.lineNo}</td><td>{l.sku} · {l.name}</td><td className="num">{qty(l.quantity)}</td>
+          <tbody>{data.lines.map((l) => <tr key={l.id}><td>{l.lineNo}</td><td>{l.sku} · {l.name}</td><td className="num"><Quantity value={l.quantity} units={l.units} /></td>
             <td className="num">{money(l.unitPrice, 4)}{l.priceOverrideReason && <span className="muted small" title={l.priceOverrideReason}> (list {money(l.listPrice, 4)})</span>}</td><td>{l.taxCode ?? '—'}</td>
-            <td className="num">{money(l.net)}</td><td className="num">{qty(l.delivered)}</td><td className="num">{qty(l.reserved ?? '0')}</td></tr>)}</tbody>
+            <td className="num">{money(l.net)}</td><td className="num"><Quantity value={l.delivered} units={l.units} /></td><td className="num"><Quantity value={l.reserved ?? '0'} units={l.units} /></td></tr>)}</tbody>
           <tfoot><tr><td colSpan={5}>Net {money(data.netTotal)} · VAT {money(data.taxTotal)}</td><td className="num" data-testid="so-total" colSpan={3}>{money(data.grossTotal)}</td></tr></tfoot></table></div>
+        {data.state === 'draft' && <PartyStatus partyId={data.customerId} credit={data.grossTotal} />}
         <div className="row">
           {data.can.edit && <button onClick={() => setEditing(true)}>Edit draft</button>}
-          {data.can.approve && <button className="primary" disabled={a.busy} onClick={async () => { if (await a.run(`/sales/orders/${id}/actions/approve`, { method: 'POST', body: {} }, () => 'Approved; stock reserved.')) reload(); }}>Approve</button>}
+          {data.can.approve && <button className="primary" disabled={a.busy} onClick={async () => { if (await a.run<{ overLimitBy: string | null }>(`/sales/orders/${id}/actions/approve`, { method: 'POST', body: {} },
+            (r) => `Approved; stock reserved.${r.overLimitBy ? ` Credit limit crossed by ${money(r.overLimitBy)}.` : ''}`)) reload(); }}>Approve</button>}
           {data.can.edit && <button onClick={async () => { if (await a.run(`/sales/orders/${id}`, { method: 'DELETE' })) nav('/sales/sales-orders'); }}>Delete draft</button>}
         </div>
         {data.state === 'draft' && !data.can.approve && <p className="small muted">Another person with approval rights approves this order.</p>}
@@ -501,6 +525,7 @@ function SalesOrderDetail({ id }: { id: string }) {
         }}>
           <h2>Deliver goods</h2>
           <label>Delivery date<input type="date" required value={dvDate} onChange={(e) => setDvDate(e.target.value)} /></label>
+          <PartyStatus partyId={data.customerId} />
           <QtyLines label="Deliver line" rows={open} open={(l) => l.openQuantity} describe={(l) => `${l.lineNo}. ${l.sku} · ${l.name}`} values={dv} setValues={setDv} />
           <button className="primary" disabled={a.busy || picked(dv, 'x').length === 0}>Post delivery</button>
         </form>
@@ -530,7 +555,7 @@ function DeliveryList() {
   );
 }
 interface DlvDetail { id: string; number: string; orderId: string; orderNumber: string; customerCode: string; customerName: string; warehouseCode: string; date: string; state: string; cost: string; journalId: string | null; voucherNo: string | null; createdBy: string;
-  lines: { id: string; lineNo: number; sku: string; name: string; quantity: string; unitPrice: string; cost: string; invoiced: string; returned: string; openToInvoice: string }[]; can: { invoice: boolean; return: boolean } }
+  lines: { id: string; lineNo: number; sku: string; name: string; units: ItemUnit[]; quantity: string; unitPrice: string; cost: string; invoiced: string; returned: string; openToInvoice: string }[]; can: { invoice: boolean; return: boolean } }
 function DeliveryDetail({ id }: { id: string }) {
   const { data, error } = useLoad<DlvDetail>(`/sales/deliveries/${id}`);
   if (!data) return <Loading error={error} />;
@@ -541,7 +566,7 @@ function DeliveryDetail({ id }: { id: string }) {
       <section className="panel">
         <Journal id={data.journalId} no={data.voucherNo} label="Inventory journal" />
         <div className="table-wrap"><table className="table" aria-label="Delivery lines"><thead><tr><th>#</th><th>Item</th><th className="num">Delivered</th><th className="num">Order price</th><th className="num">Cost</th><th className="num">Invoiced</th><th className="num">Returned</th><th className="num">Open to invoice</th></tr></thead>
-          <tbody>{data.lines.map((l) => <tr key={l.id}><td>{l.lineNo}</td><td>{l.sku} · {l.name}</td><td className="num">{qty(l.quantity)}</td><td className="num">{money(l.unitPrice, 4)}</td><td className="num">{money(l.cost)}</td><td className="num">{qty(l.invoiced)}</td><td className="num">{qty(l.returned)}</td><td className="num">{qty(l.openToInvoice)}</td></tr>)}</tbody>
+          <tbody>{data.lines.map((l) => <tr key={l.id}><td>{l.lineNo}</td><td>{l.sku} · {l.name}</td><td className="num"><Quantity value={l.quantity} units={l.units} /></td><td className="num">{money(l.unitPrice, 4)}</td><td className="num">{money(l.cost)}</td><td className="num"><Quantity value={l.invoiced} units={l.units} /></td><td className="num"><Quantity value={l.returned} units={l.units} /></td><td className="num"><Quantity value={l.openToInvoice} units={l.units} /></td></tr>)}</tbody>
           <tfoot><tr><td colSpan={4}>Cost</td><td className="num" data-testid="dlv-cost">{money(data.cost)}</td><td colSpan={3} /></tr></tfoot></table></div>
         <div className="row">{data.can.invoice && <Link to="/invoicing/sales-invoices/new"><button>Invoice</button></Link>}{data.can.return && <Link to="/sales/returns/new"><button>Take back goods</button></Link>}</div>
       </section>
@@ -549,7 +574,7 @@ function DeliveryDetail({ id }: { id: string }) {
   );
 }
 
-interface InvRow { deliveryLineId: string; deliveryNumber: string; date: string; orderNumber: string; customerId: string; customerCode: string; sku: string; name: string; delivered: string; unitPrice: string; invoiced: string; returned: string; openToInvoice: string }
+interface InvRow { deliveryLineId: string; units: ItemUnit[]; deliveryNumber: string; date: string; orderNumber: string; customerId: string; customerCode: string; sku: string; name: string; delivered: string; unitPrice: string; invoiced: string; returned: string; openToInvoice: string }
 interface SiRow { id: string; number: string; date: string; dueDate: string; customerName: string; grossTotal: string; state: string; voucherNo: string | null }
 export function SalesInvoicesPage() {
   const { id } = useParams();
@@ -573,7 +598,7 @@ function InvoiceList() {
 function InvoiceEditor() {
   const nav = useNavigate(); const a = useAction();
   const [head, setHead] = useState({ customerId: '', date: today() });
-  const [vals, setVals] = useState<Record<string, string>>({});
+  const [vals, setVals] = useState<Entered>({});
   const [key] = useState(randomKey('inv'));
   const { data } = useLoad<{ items: InvRow[] }>(head.customerId ? `/sales/invoiceable?customerId=${head.customerId}&show=open` : null);
   return (
@@ -588,6 +613,7 @@ function InvoiceEditor() {
           <PartySelect kind="customer" value={head.customerId} onChange={(v) => { setHead({ ...head, customerId: v }); setVals({}); }} />
           <label>Invoice date<input type="date" required value={head.date} onChange={(e) => setHead({ ...head, date: e.target.value })} /></label>
         </div>
+        <PartyStatus partyId={head.customerId} />
         {data && <QtyLines label="Invoice line" rows={data.items.map((m) => ({ ...m, id: m.deliveryLineId }))} open={(m) => m.openToInvoice} values={vals} setValues={setVals}
           describe={(m) => `${m.deliveryNumber} · ${m.sku} · ${m.name} @ ${money(m.unitPrice, 4)}`} />}
         {data && data.items.length === 0 && <p className="muted">Nothing delivered to this customer is waiting to be invoiced.</p>}

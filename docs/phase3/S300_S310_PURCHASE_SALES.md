@@ -60,9 +60,9 @@ scenario through documents (AR 1,440, AP 5,000, stock 82 at 4,100, profit 540, G
 DMF 404, SRC 403 (no M08), gapless GRN numbers.
 
 ## Limits and follow-ups (not in this PR)
-- Base-unit quantities only; UOM conversion on trade documents is a follow-up (open owner decision).
+- ~~Base-unit quantities only~~ Changed 2026-12-26: see `S320_CREDIT_WARNING_AND_UNITS.md`.
 - Exact price match; price variance tolerance or approval is an open owner decision.
-- Over-credit is refused; a credit override workflow is an open owner decision.
+- ~~Over-credit is refused~~ Changed 2026-12-26: a warning only, see `S320_CREDIT_WARNING_AND_UNITS.md`.
 - Stock items only (services refused); quotations, proposals, pricing rules, landed cost not included.
 - Payments, allocations and statements are S320. Trade settings (GRNI, VAT, variance accounts) have an API
   (`/api/v1/trade/settings`) and seeded defaults but no screen yet.

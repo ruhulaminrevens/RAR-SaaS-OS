@@ -213,9 +213,10 @@ function ProductForm({ kind, onDone }: { kind: 'goods' | 'service'; onDone: (id?
   const refs = useCatalogRefs();
   const [f, setF] = useState({ code: '', name: '', baseUomId: '', categoryId: '', brandId: '', description: '' });
   const a = useAction();
+  const baseUomId = f.baseUomId || (refs.uoms.find((u) => u.code === 'PCS')?.id ?? '');
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const r = await a.run<Product>('/products', { method: 'POST', body: { kind, code: f.code.trim().toUpperCase(), name: f.name, baseUomId: f.baseUomId, categoryId: f.categoryId || null, brandId: f.brandId || null, description: f.description || null } });
+    const r = await a.run<Product>('/products', { method: 'POST', body: { kind, code: f.code.trim().toUpperCase(), name: f.name, baseUomId, categoryId: f.categoryId || null, brandId: f.brandId || null, description: f.description || null } });
     if (r) onDone(r.id);
   }
   return (
@@ -224,7 +225,7 @@ function ProductForm({ kind, onDone }: { kind: 'goods' | 'service'; onDone: (id?
       <label htmlFor="prf-code">Code (also the default SKU)</label><input id="prf-code" required maxLength={30} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
       <label htmlFor="prf-name">Name</label><input id="prf-name" required maxLength={200} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <label htmlFor="prf-uom">Base unit</label>
-      <select id="prf-uom" required value={f.baseUomId} onChange={(e) => setF({ ...f, baseUomId: e.target.value })}><option value="">Choose…</option>{refs.uoms.map((u) => <option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}</select>
+      <select id="prf-uom" required value={baseUomId} onChange={(e) => setF({ ...f, baseUomId: e.target.value })}><option value="">Choose…</option>{refs.uoms.map((u) => <option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}</select>
       {kind === 'goods' && <>
         <label htmlFor="prf-cat">Category</label><select id="prf-cat" value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}><option value="">—</option>{refs.cats.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}</select>
         <label htmlFor="prf-brand">Brand</label><select id="prf-brand" value={f.brandId} onChange={(e) => setF({ ...f, brandId: e.target.value })}><option value="">—</option>{refs.brands.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}</select>
@@ -234,6 +235,38 @@ function ProductForm({ kind, onDone }: { kind: 'goods' | 'service'; onDone: (id?
       <Feedback error={a.error} />
       <div className="row"><button className="primary" type="submit" disabled={a.busy}>Create</button><button type="button" onClick={() => onDone()}>Cancel</button></div>
     </form>
+  );
+}
+
+const trimZeros = (n: string) => (n.includes('.') ? n.replace(/\.?0+$/, '') : n);
+/** Cartons and other larger units of one product: "1 CTN = 24 PCS". Purchase and sales documents take either unit. */
+function AlternateUnits({ product }: { product: Product }) {
+  const { data, reload } = useLoad<{ items: Uom[]; conversions: Conversion[]; canManage: boolean }>('/uoms');
+  const a = useAction();
+  const [f, setF] = useState({ uomId: '', factor: '' });
+  if (!data) return null;
+  const base = data.items.find((u) => u.id === product.baseUomId);
+  const own = data.conversions.filter((c) => c.productId === product.id);
+  const others = data.items.filter((u) => u.id !== product.baseUomId && u.dimension === base?.dimension && !own.some((c) => c.fromUomId === u.id || c.toUomId === u.id));
+  const chosen = f.uomId || (others.find((u) => u.code === 'CTN') ?? others[0])?.id || '';
+  return (
+    <div className="panel">
+      <h2>Alternate unit</h2>
+      {own.length === 0 && <p className="muted">Only {base?.code}. Add a carton to buy and sell this item in cartons too.</p>}
+      <ul>{own.map((c) => <li key={c.id}>1 {c.fromCode} = {trimZeros(c.factor)} {c.toCode}
+        {data.canManage && <> <button className="link" aria-label={`Remove ${c.fromCode}`} onClick={async () => { if (await a.run(`/uom-conversions/${c.id}`, { method: 'DELETE' })) reload(); }}>Remove</button></>}</li>)}</ul>
+      {data.canManage && others.length > 0 && (
+        <form className="form-cols" aria-label="Add alternate unit" onSubmit={async (e) => {
+          e.preventDefault();
+          if (await a.run('/uom-conversions', { method: 'POST', body: { productId: product.id, fromUomId: chosen, toUomId: product.baseUomId, factor: f.factor.trim() } })) { setF({ uomId: '', factor: '' }); reload(); }
+        }}>
+          <label>Alternate unit<select value={chosen} onChange={(e) => setF({ ...f, uomId: e.target.value })}>{others.map((u) => <option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}</select></label>
+          <label>{base?.code} in one<input required inputMode="decimal" value={f.factor} onChange={(e) => setF({ ...f, factor: e.target.value })} /></label>
+          <button type="submit" disabled={a.busy}>Add alternate unit</button>
+        </form>)}
+      <p className="small muted">Orders already made keep the carton size they were made with.</p>
+      <Feedback error={a.error} />
+    </div>
   );
 }
 
@@ -278,6 +311,7 @@ function ProductDetail({ id, onChanged }: { id: string; onChanged: () => void })
           </form>
         )}
       </div>
+      {data.kind === 'goods' && <AlternateUnits product={data} />}
       <div className="panel">
         <h2>Settings in this company</h2>
         {!co ? (

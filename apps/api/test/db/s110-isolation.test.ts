@@ -220,7 +220,7 @@ describe('least-privilege database roles', () => {
       membership_scopes: 'SELECT', module_entitlements: 'INSERT,SELECT', notifications: 'INSERT,SELECT', outbox_events: 'INSERT,SELECT',
       role_assignments: 'DELETE,INSERT,SELECT', role_permissions: 'SELECT', roles: 'SELECT', tenants: 'SELECT',
       // S200 master data: no DELETE except barcodes and conversions (archive instead)
-      parties: 'INSERT,SELECT', party_companies: 'INSERT,SELECT', uoms: 'INSERT,SELECT', product_categories: 'INSERT,SELECT',
+      parties: 'INSERT,SELECT', party_balances: 'SELECT', party_companies: 'INSERT,SELECT', uoms: 'INSERT,SELECT', product_categories: 'INSERT,SELECT',
       brands: 'INSERT,SELECT', products: 'INSERT,SELECT', product_variants: 'INSERT,SELECT', barcodes: 'DELETE,INSERT,SELECT',
       uom_conversions: 'DELETE,INSERT,SELECT', tax_codes: 'INSERT,SELECT', tax_rates: 'INSERT,SELECT', product_companies: 'INSERT,SELECT',
       price_lists: 'INSERT,SELECT', price_list_items: 'INSERT,SELECT', pricing_rules: 'INSERT,SELECT', import_batches: 'INSERT,SELECT',

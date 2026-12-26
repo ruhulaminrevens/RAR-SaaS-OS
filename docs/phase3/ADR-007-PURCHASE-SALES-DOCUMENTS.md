@@ -52,8 +52,9 @@ thresholds, no backdated stock events, reversed numbers never reused) and the S2
 
 ## Not decided here (open owner decisions)
 - Price variance tolerance on bills (now: exact match, any difference refused).
-- Credit limit override workflow (now: refused).
-- Units of measure on trade documents (now: base unit only).
+- ~~Credit limit override workflow~~ Decided 2026-12-26: no block and no override, a warning with balance and limit
+  (see `S320_CREDIT_WARNING_AND_UNITS.md`; replaces the refusal in decision 5).
+- ~~Units of measure on trade documents~~ Decided 2026-12-26: base unit PCS, alternate unit CTN (same document).
 
 ## Consequences
 - S320 (payments, allocations) can read open payables/receivables per party from the GL control accounts.

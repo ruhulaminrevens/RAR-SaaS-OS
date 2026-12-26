@@ -348,7 +348,7 @@ describe('S310 sales orders: price, credit and reservation', () => {
     expect((await owner.post(`/api/v1/sales/orders/${short.id}/actions/approve`)).json().state).toBe('approved');
   });
 
-  it('refuses approval above the credit limit (receivables + open orders + this order)', async () => {
+  it('approves above the credit limit and reports the excess (receivables + open orders + this order)', async () => {
     const owner = await as('owner@demo.example');
     const sales = await as('sales@demo.example');
     const purchaser = await as('purchaser@demo.example');
@@ -357,19 +357,20 @@ describe('S310 sales orders: price, credit and reservation', () => {
     await receive(owner, po.id, [{ orderLineId: po.lines[0]!.id, quantity: '50' }]);
     const buyer = await newParty('C-CR01', { customer: true, creditLimit: '1000' });
     const big = await approvedSo(sales, owner, [{ variantId: v, quantity: '11', unitPrice: '100' }], { customerId: buyer });
-    expect(big.approve.json()).toMatchObject({ code: 'credit_limit_exceeded', detail: 'receivable 0 + open orders 0 + this order 1100.0000 = 1100.0000' });
-    expect((await env.admin.query("SELECT count(*)::int AS n FROM app.audit_events WHERE action = 'sales-order.credit-refused' AND target = $1", [`sales-order:${big.id}`])).rows[0].n).toBe(1);
+    expect(big.approve.json()).toMatchObject({ state: 'approved', creditLimit: '1000.0000', exposure: '1100.0000', overLimitBy: '100.0000' });
+    expect((await env.admin.query("SELECT detail FROM app.audit_events WHERE action = 'sales-order.approve' AND target = $1", [`sales-order:${big.id}`])).rows[0].detail).toMatchObject({ exposure: '1100.0000', overLimitBy: '100.0000' });
+    expect((await owner.post(`/api/v1/sales/orders/${big.id}/actions/cancel`, { reason: 'Synthetic cancel' })).statusCode).toBe(200);
     const first = await approvedSo(sales, owner, [{ variantId: v, quantity: '6', unitPrice: '100' }], { customerId: buyer });
-    expect(first.approve.json()).toMatchObject({ state: 'approved', exposure: '600.0000' });
+    expect(first.approve.json()).toMatchObject({ state: 'approved', exposure: '600.0000', overLimitBy: null });
     const second = await approvedSo(sales, owner, [{ variantId: v, quantity: '5', unitPrice: '100' }], { customerId: buyer });
-    expect(second.approve.json().code).toBe('credit_limit_exceeded');   // 600 open + 500
+    expect(second.approve.json()).toMatchObject({ state: 'approved', exposure: '1100.0000', overLimitBy: '100.0000' });   // 600 open + 500
+    expect((await owner.post(`/api/v1/sales/orders/${second.id}/actions/cancel`, { reason: 'Synthetic cancel' })).statusCode).toBe(200);
     // delivered and invoiced: the open order becomes a receivable, the exposure stays
     const [l] = await soLines(owner, first.id);
     const d = await owner.post(`/api/v1/sales/orders/${first.id}/actions/deliver`, { date: '2026-12-05', lines: [{ orderLineId: l!.id, quantity: '6' }] });
     const dl = (await owner.get(`/api/v1/sales/deliveries/${d.json().id}`)).json().lines[0];
     await owner.post('/api/v1/sales/invoices', { customerId: buyer, date: '2026-12-05', lines: [{ deliveryLineId: dl.id, quantity: '6' }] });
     expect((await owner.get(`/api/v1/sales/customers/${buyer}/credit`)).json()).toMatchObject({ receivable: '600.0000', openOrders: '0.00', exposure: '600.0000' });
-    expect((await owner.post(`/api/v1/sales/orders/${second.id}/actions/approve`)).json().code).toBe('credit_limit_exceeded');
   });
 });
 

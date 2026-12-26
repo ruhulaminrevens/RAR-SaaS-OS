@@ -1,5 +1,5 @@
-// S310 Sales API: sales orders (draft, price list with audited override, maker-checker approval with credit check and
-// stock reservation, cancel, short close), deliveries (partial; reservation released, stock out at cost against
+// S310 Sales API: sales orders (draft, price list with audited override, maker-checker approval with stock
+// reservation; crossing the credit limit is reported, never refused, cancel, short close), deliveries (partial; reservation released, stock out at cost against
 // COGS, the rest stays reserved), sales invoices (from delivered lines; Dr AR, Cr revenue + output VAT) and sales
 // returns (stock back at the original issue cost; invoiced part as a credit note). Postings go through the S230
 // business posting engine in the document's transaction; quantity limits are enforced by migration 0014.
@@ -13,9 +13,11 @@ import { db } from '../ledger/engine.ts';
 import { body, date, history, idParam, ifMatch, oneOf, optDate, optUuid, paging, query, search } from '../masterdata/common.ts';
 import { postBusinessEvent, registerReversalGuard, reverseOrRequestBusinessPosting, type FinancePostingLine } from '../posting/engine.ts';
 import {
-  activeWarehouseId, addDays, currencyDecimals, idemKey, isZero, lineAmounts, linkPosting, minQty, need, nextNumber, parseOrderLines, parseRefLines,
-  priorByKey, subQty, sumMoney, taxRate, tradeItem, tradeParty, tradeSettings,
+  activeWarehouseId, addDays, currencyDecimals, idemKey, isZero, lineAmounts, linkPosting, minQty, need, nextNumber, orderQuantity, ORDER_UNIT,
+  parseOrderLines, parseRefLines, priorByKey, refQuantity, subQty, sumMoney, taxRate, tradeItem, tradeParty, tradeSettings,
+  type OrderUnit,
 } from './common.ts';
+import { creditExposure, creditRoom } from './credit.ts';
 
 const SO_LIST_STATES = ['all', 'draft', 'approved', 'closed', 'cancelled'] as const;
 const DOC_STATE = `CASE WHEN bp.state = 'reversed' THEN 'reversed' ELSE 'posted' END`;
@@ -68,7 +70,8 @@ async function parseOrder(w: WorkCtx, b: Record<string, unknown>) {
   const lines = [];
   for (const [i, l] of parseOrderLines(b.lines).entries()) {
     const item = await tradeItem(w.c, l.variantId, 'sale', `lines[${i}].variantId`);
-    const list = await listPrice(w.c, priceListId, l.variantId, l.quantity, orderDate);
+    const q = await orderQuantity(w.c, l, `lines[${i}]`);
+    const list = await listPrice(w.c, priceListId, l.variantId, q.quantity, orderDate);
     const unitPrice = l.unitPrice ?? list;
     if (unitPrice === null) throw invalid(`lines[${i}].unitPrice is required (no price list price for ${item.sku})`, [{ path: `lines[${i}].unitPrice`, code: 'required', message: 'Enter a price' }]);
     let reason: string | null = null;
@@ -81,8 +84,8 @@ async function parseOrder(w: WorkCtx, b: Record<string, unknown>) {
       reason = l.priceOverrideReason;
     }
     const rate = await taxRate(w.c, item.taxCodeId, orderDate);
-    lines.push({ variantId: l.variantId, quantity: l.quantity, unitPrice, listPrice: list, priceOverrideReason: reason, description: l.description,
-      taxCodeId: item.taxCodeId, ...lineAmounts(l.quantity, unitPrice, rate, decimals) });
+    lines.push({ variantId: l.variantId, ...q, unitPrice, listPrice: list, priceOverrideReason: reason, description: l.description,
+      taxCodeId: item.taxCodeId, ...lineAmounts(q.quantity, unitPrice, rate, decimals) });
   }
   return { customerId: customer.id, warehouseId, orderDate, priceListId, narration: str(b.narration, 'narration', { max: 500 }), lines,
     totals: { net: sumMoney(lines.map((l) => l.net), decimals), tax: sumMoney(lines.map((l) => l.tax), decimals), gross: sumMoney(lines.map((l) => l.gross), decimals) } };
@@ -92,30 +95,10 @@ type ParsedOrder = Awaited<ReturnType<typeof parseOrder>>;
 async function writeOrderLines(c: pg.PoolClient, id: string, o: ParsedOrder) {
   for (const [i, l] of o.lines.entries()) {
     await db(() => c.query(
-      `INSERT INTO sales_order_lines (tenant_id, company_id, order_id, line_no, variant_id, quantity, unit_price, list_price, price_override_reason, tax_code_id, net, description)
-       VALUES (current_tenant(), current_company(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [id, i + 1, l.variantId, l.quantity, l.unitPrice, l.listPrice, l.priceOverrideReason, l.taxCodeId, l.net, l.description]));
+      `INSERT INTO sales_order_lines (tenant_id, company_id, order_id, line_no, variant_id, quantity, unit_price, list_price, price_override_reason, tax_code_id, net, description, uom_id, entered_quantity)
+       VALUES (current_tenant(), current_company(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [id, i + 1, l.variantId, l.quantity, l.unitPrice, l.listPrice, l.priceOverrideReason, l.taxCodeId, l.net, l.description, l.uomId, l.entered]));
   }
-}
-
-/**
- * Credit exposure of a customer in base currency: receivable balance in the GL + the not yet invoiced part of other
- * approved, open orders (at their gross/net ratio) + `extra`.
- */
-async function creditExposure(c: pg.PoolClient, customerId: string, exceptOrder: string | null, extra: string) {
-  return (await c.query<{ ar: string; open_orders: string; exposure: string }>(
-    `WITH ar AS (
-       SELECT coalesce(sum(l.debit_base - l.credit_base), 0) AS v FROM journal_lines l
-         JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id JOIN accounts a ON a.tenant_id = l.tenant_id AND a.id = l.account_id
-        WHERE j.state IN ('posted', 'reversed') AND a.control_kind = 'receivable' AND l.company_id = current_company() AND l.party_id = $1),
-     open AS (
-       SELECT coalesce(sum(round(greatest(ol.quantity - coalesce(inv.q, 0), 0) * ol.unit_price
-                * CASE WHEN o.net_total > 0 THEN o.gross_total / o.net_total ELSE 1 END, 2)), 0) AS v
-         FROM sales_orders o JOIN sales_order_lines ol ON ol.tenant_id = o.tenant_id AND ol.order_id = o.id
-         LEFT JOIN LATERAL (SELECT sum(dlv_line_invoiced(dl.id)) AS q FROM delivery_lines dl WHERE dl.tenant_id = ol.tenant_id AND dl.order_line_id = ol.id) inv ON true
-        WHERE o.customer_id = $1 AND o.state = 'approved' AND ($2::uuid IS NULL OR o.id <> $2))
-     SELECT ar.v::text AS ar, open.v::text AS open_orders, (ar.v + open.v + $3::numeric)::text AS exposure FROM ar, open`,
-    [customerId, exceptOrder, extra])).rows[0]!;
 }
 
 async function releaseReservation(c: pg.PoolClient, ref: string, reason: string) {
@@ -127,6 +110,7 @@ async function releaseReservation(c: pg.PoolClient, ref: string, reason: string)
 const SO_LINES = `SELECT l.id, l.line_no AS "lineNo", l.variant_id AS "variantId", v.sku, v.name, trim_scale(l.quantity)::text AS quantity,
     l.unit_price::text AS "unitPrice", l.list_price::text AS "listPrice", l.price_override_reason AS "priceOverrideReason", l.net::text AS net, tc.code AS "taxCode",
     trim_scale(so_line_shipped(l.id))::text AS delivered, trim_scale(l.quantity - so_line_shipped(l.id))::text AS "openQuantity",
+    l.uom_id AS "uomId", trim_scale(l.entered_quantity)::text AS "enteredQuantity", item_units(v.product_id, l.uom_id, l.quantity, l.entered_quantity) AS units,
     (SELECT trim_scale(r.quantity)::text FROM stock_reservations r WHERE r.tenant_id = l.tenant_id AND r.company_id = l.company_id AND r.source_type = 'sales_order'
        AND r.source_ref = o.number || '#' || l.line_no AND r.state = 'active') AS reserved
   FROM sales_order_lines l JOIN sales_orders o ON o.tenant_id = l.tenant_id AND o.id = l.order_id
@@ -136,7 +120,8 @@ const SO_LINES = `SELECT l.id, l.line_no AS "lineNo", l.variant_id AS "variantId
 const DLV_LINES = `SELECT l.id, l.line_no AS "lineNo", l.order_line_id AS "orderLineId", l.variant_id AS "variantId", v.sku, v.name, trim_scale(l.quantity)::text AS quantity,
     ol.unit_price::text AS "unitPrice", bl.value::text AS cost, trim_scale(dlv_line_invoiced(l.id))::text AS invoiced,
     trim_scale((dlv_line_returned(l.id)).returned)::text AS returned,
-    trim_scale(l.quantity - dlv_line_invoiced(l.id) - ((dlv_line_returned(l.id)).returned - (dlv_line_returned(l.id)).credited))::text AS "openToInvoice"
+    trim_scale(l.quantity - dlv_line_invoiced(l.id) - ((dlv_line_returned(l.id)).returned - (dlv_line_returned(l.id)).credited))::text AS "openToInvoice",
+    item_units(v.product_id, ol.uom_id, ol.quantity, ol.entered_quantity) AS units
   FROM delivery_lines l JOIN sales_order_lines ol ON ol.tenant_id = l.tenant_id AND ol.id = l.order_line_id
   JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
   LEFT JOIN business_posting_lines bl ON bl.tenant_id = l.tenant_id AND bl.id = l.posting_line_id WHERE l.delivery_id = $1 ORDER BY l.line_no`;
@@ -157,7 +142,7 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
     const p = await tradeParty(w.c, idParam(req), 'customer', 'id');
     const e = await creditExposure(w.c, p.id, null, '0');
     return { customerId: p.id, code: p.code, creditLimit: p.credit_limit, receivable: e.ar, openOrders: e.open_orders, exposure: e.exposure,
-      available: p.credit_limit === null ? null : (Number(p.credit_limit) - Number(e.exposure)).toFixed(4) };
+      ...creditRoom(p.credit_limit, e.exposure) };
   }));
 
   // ---- sales orders ---------------------------------------------------------------------------------
@@ -263,18 +248,12 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
     if (!o) throw notFound();
     if (o.state !== 'draft') throw domain('order_not_draft', 'Only a draft order can be approved');
     if (o.created_by === w.scope.userId) throw domain('self_approval', 'You cannot approve an order you created');
-    // credit check, serialized per customer: concurrent approvals for one customer cannot both use the same headroom
+    // serialized per customer, so that concurrent approvals each count the other order in the credit used
     await w.c.query('SELECT 1 FROM party_companies WHERE company_id = current_company() AND party_id = $1 FOR UPDATE', [o.customer_id]);
     const customer = await tradeParty(w.c, o.customer_id, 'customer', 'customerId');
     const e = await creditExposure(w.c, customer.id, id, o.gross_total);
-    if (customer.credit_limit !== null && toUnits(e.exposure, 4) > toUnits(customer.credit_limit, 4)) {
-      // recorded after the rollback, in its own transaction
-      const refused = domain('credit_limit_exceeded', `Credit limit ${customer.credit_limit} would be exceeded`,
-        `receivable ${e.ar} + open orders ${e.open_orders} + this order ${o.gross_total} = ${e.exposure}`);
-      refused.audit = { action: 'sales-order.credit-refused', target: `sales-order:${id}`, outcome: 'failure',
-        detail: { number: o.number, creditLimit: customer.credit_limit, exposure: e.exposure } };
-      throw refused;
-    }
+    // above the limit the order still goes through (owner decision 2026-12-26); the excess is returned, stored and audited
+    const { overLimitBy } = creditRoom(customer.credit_limit, e.exposure);
     // reserve every line in the order's warehouse; one shortage refuses the approval (nothing is reserved)
     const lines = (await w.c.query<{ line_no: number; variant_id: string; quantity: string }>(
       'SELECT line_no, variant_id, quantity::text FROM sales_order_lines WHERE order_id = $1 ORDER BY line_no', [id])).rows;
@@ -287,9 +266,9 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
     await db(() => w.c.query(
       "UPDATE sales_orders SET state = 'approved', approved_by = current_app_user(), approved_at = now(), credit_limit = $2, credit_exposure = $3 WHERE id = $1",
       [id, customer.credit_limit, customer.credit_limit === null ? null : e.exposure]));
-    await core.audit(w.c, req, 'sales-order.approve', `sales-order:${id}`, { number: o.number, gross: o.gross_total, creditLimit: customer.credit_limit, exposure: e.exposure, reservations });
+    await core.audit(w.c, req, 'sales-order.approve', `sales-order:${id}`, { number: o.number, gross: o.gross_total, creditLimit: customer.credit_limit, exposure: e.exposure, overLimitBy, reservations });
     await core.emit(w.c, 'sales.order.approved', { orderId: id, number: o.number });
-    return { id, state: 'approved', creditLimit: customer.credit_limit, exposure: e.exposure, reservations: reservations.length };
+    return { id, state: 'approved', creditLimit: customer.credit_limit, exposure: e.exposure, overLimitBy, reservations: reservations.length };
   }));
 
   for (const action of ['cancel', 'close'] as const) {
@@ -330,11 +309,12 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
     const on = date(b.date, 'date');
     const lines = [];
     for (const [i, l] of parseRefLines(b.lines, 'orderLineId').entries()) {
-      const ol = (await w.c.query<{ variant_id: string; order_id: string; line_no: number }>('SELECT variant_id, order_id, line_no FROM sales_order_lines WHERE id = $1', [l.ref])).rows[0];
+      const ol = (await w.c.query<OrderUnit & { order_id: string; line_no: number }>(
+        `SELECT ol.variant_id, ol.order_id, ol.line_no, ${ORDER_UNIT} FROM sales_order_lines ol WHERE ol.id = $1`, [l.ref])).rows[0];
       if (!ol || ol.order_id !== orderId) throw domain('invalid_reference', 'Order line not found on this order', `lines[${i}].orderLineId`);
       const item = await tradeItem(w.c, ol.variant_id, 'sale', `lines[${i}]`);
       if (!item.cogsAccount) throw domain('cogs_account_missing', `Set the cost of goods sold account of ${item.sku} for this company first`);
-      lines.push({ orderLineId: l.ref, lineNo: ol.line_no, variantId: ol.variant_id, quantity: l.quantity, cogs: item.cogsAccount });
+      lines.push({ orderLineId: l.ref, lineNo: ol.line_no, variantId: ol.variant_id, quantity: await refQuantity(w.c, ol, l, `lines[${i}]`), cogs: item.cogsAccount });
     }
     const number = await nextNumber(w.c, 'DLV');
     const narration = optStr(b.narration, 'narration', { max: 500 }) ?? `Delivery on ${o.number}`;
@@ -406,7 +386,8 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
       `SELECT dl.id AS "deliveryLineId", d.number AS "deliveryNumber", d.delivery_date AS date, o.number AS "orderNumber", p.id AS "customerId", p.code AS "customerCode",
               v.sku, v.name, trim_scale(dl.quantity)::text AS delivered, ol.unit_price::text AS "unitPrice", trim_scale(dlv_line_invoiced(dl.id))::text AS invoiced,
               trim_scale((dlv_line_returned(dl.id)).returned)::text AS returned,
-              trim_scale(dl.quantity - dlv_line_invoiced(dl.id) - ((dlv_line_returned(dl.id)).returned - (dlv_line_returned(dl.id)).credited))::text AS "openToInvoice"
+              trim_scale(dl.quantity - dlv_line_invoiced(dl.id) - ((dlv_line_returned(dl.id)).returned - (dlv_line_returned(dl.id)).credited))::text AS "openToInvoice",
+              item_units(v.product_id, ol.uom_id, ol.quantity, ol.entered_quantity) AS units
          FROM delivery_lines dl JOIN deliveries d ON d.tenant_id = dl.tenant_id AND d.id = dl.delivery_id
          JOIN business_postings bp ON bp.tenant_id = d.tenant_id AND bp.id = d.posting_id AND bp.state = 'posted'
          JOIN sales_order_lines ol ON ol.tenant_id = dl.tenant_id AND ol.id = dl.order_line_id JOIN sales_orders o ON o.tenant_id = ol.tenant_id AND o.id = ol.order_id
@@ -433,15 +414,16 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
     await w.c.query('SELECT 1 FROM delivery_lines WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [refs.map((r) => r.ref)]);
     const lines = [];
     for (const [i, l] of refs.entries()) {
-      const dl = (await w.c.query<{ variant_id: string; unit_price: string }>(
-        `SELECT dl.variant_id, ol.unit_price::text FROM delivery_lines dl JOIN sales_order_lines ol ON ol.tenant_id = dl.tenant_id AND ol.id = dl.order_line_id WHERE dl.id = $1`,
+      const dl = (await w.c.query<OrderUnit & { unit_price: string }>(
+        `SELECT dl.variant_id, ol.unit_price::text, ${ORDER_UNIT} FROM delivery_lines dl JOIN sales_order_lines ol ON ol.tenant_id = dl.tenant_id AND ol.id = dl.order_line_id WHERE dl.id = $1`,
         [l.ref])).rows[0];
       if (!dl) throw domain('invalid_reference', 'Delivery line not found', `lines[${i}].deliveryLineId`);
       const item = await tradeItem(w.c, dl.variant_id, 'sale', `lines[${i}]`);
       if (!item.incomeAccount) throw domain('income_account_missing', `Set the income account of ${item.sku} for this company first`);
       const rate = await taxRate(w.c, item.taxCodeId, on);
-      lines.push({ deliveryLineId: l.ref, variantId: dl.variant_id, sku: item.sku, income: item.incomeAccount, quantity: l.quantity, unitPrice: dl.unit_price,
-        taxCodeId: item.taxCodeId, rate, ...lineAmounts(l.quantity, dl.unit_price, rate, decimals) });
+      const quantity = await refQuantity(w.c, dl, l, `lines[${i}]`);
+      lines.push({ deliveryLineId: l.ref, variantId: dl.variant_id, sku: item.sku, income: item.incomeAccount, quantity, unitPrice: dl.unit_price,
+        taxCodeId: item.taxCodeId, rate, ...lineAmounts(quantity, dl.unit_price, rate, decimals) });
     }
     const totals = { net: sumMoney(lines.map((l) => l.net), decimals), tax: sumMoney(lines.map((l) => l.tax), decimals), gross: sumMoney(lines.map((l) => l.gross), decimals) };
     if (toUnits(totals.gross, decimals) === 0n) throw domain('zero_invoice', 'An invoice must have a value');
@@ -500,8 +482,10 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
     if (!i) throw notFound();
     const lines = (await w.c.query(
       `SELECT l.line_no AS "lineNo", l.delivery_line_id AS "deliveryLineId", d.number AS "deliveryNumber", o.number AS "orderNumber", v.sku, v.name,
-              trim_scale(l.quantity)::text AS quantity, l.unit_price::text AS "unitPrice", trim_scale(l.tax_rate)::text AS "taxRate", l.net::text AS net, l.tax::text AS tax, l.gross::text AS gross
+              trim_scale(l.quantity)::text AS quantity, l.unit_price::text AS "unitPrice", trim_scale(l.tax_rate)::text AS "taxRate", l.net::text AS net, l.tax::text AS tax, l.gross::text AS gross,
+              item_units(v.product_id, ol.uom_id, ol.quantity, ol.entered_quantity) AS units
          FROM sales_invoice_lines l JOIN delivery_lines dl ON dl.tenant_id = l.tenant_id AND dl.id = l.delivery_line_id
+         JOIN sales_order_lines ol ON ol.tenant_id = dl.tenant_id AND ol.id = dl.order_line_id
          JOIN deliveries d ON d.tenant_id = dl.tenant_id AND d.id = dl.delivery_id JOIN sales_orders o ON o.tenant_id = d.tenant_id AND o.id = d.order_id
          JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id WHERE l.invoice_id = $1 ORDER BY l.line_no`, [id])).rows;
     return { ...i, lines, history: await history(w, `sales-invoice:${id}`), can: { reverse: i.state === 'posted' && w.can('invoicing.sales-invoices.reverse') } };
@@ -538,8 +522,8 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
     await w.c.query('SELECT 1 FROM delivery_lines WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [refs.map((r) => r.ref)]);
     const lines = [];
     for (const [i, l] of refs.entries()) {
-      const dl = (await w.c.query<{ variant_id: string; unit_price: string; warehouse_id: string; posting_line_id: string; offset: string; invoiced: string; credited: string; last_rate: string | null }>(
-        `SELECT dl.variant_id, ol.unit_price::text, d.warehouse_id, dl.posting_line_id, bl.offset_account_id AS offset,
+      const dl = (await w.c.query<OrderUnit & { unit_price: string; warehouse_id: string; posting_line_id: string; offset: string; invoiced: string; credited: string; last_rate: string | null }>(
+        `SELECT dl.variant_id, ${ORDER_UNIT}, ol.unit_price::text, d.warehouse_id, dl.posting_line_id, bl.offset_account_id AS offset,
                 dlv_line_invoiced(dl.id)::text AS invoiced, (dlv_line_returned(dl.id)).credited::text AS credited,
                 (SELECT il.tax_rate::text FROM sales_invoice_lines il JOIN sales_invoices si ON si.tenant_id = il.tenant_id AND si.id = il.invoice_id
                   WHERE il.delivery_line_id = dl.id AND trade_live(si.posting_id) ORDER BY si.invoice_date DESC, si.number DESC LIMIT 1) AS last_rate
@@ -548,12 +532,13 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
            JOIN business_posting_lines bl ON bl.tenant_id = dl.tenant_id AND bl.id = dl.posting_line_id WHERE dl.id = $1`, [l.ref])).rows[0];
       if (!dl) throw domain('invalid_reference', 'Delivery line not found', `lines[${i}].deliveryLineId`);
       const item = await tradeItem(w.c, dl.variant_id, 'sale', `lines[${i}]`);
+      const quantity = await refQuantity(w.c, dl, l, `lines[${i}]`);
       const open = subQty(dl.invoiced, dl.credited);
-      const credited = toUnits(open, 6) > 0n ? minQty(l.quantity, open) : '0';
+      const credited = toUnits(open, 6) > 0n ? minQty(quantity, open) : '0';
       if (!isZero(credited) && !item.incomeAccount) throw domain('income_account_missing', `Set the income account of ${item.sku} for this company first`);
       const rate = dl.last_rate ?? '0';
       lines.push({ deliveryLineId: l.ref, variantId: dl.variant_id, sku: item.sku, income: item.incomeAccount, warehouseId: dl.warehouse_id, issueLine: dl.posting_line_id,
-        offset: dl.offset, quantity: l.quantity, credited, unitPrice: dl.unit_price, rate, ...lineAmounts(credited, dl.unit_price, rate, decimals) });
+        offset: dl.offset, quantity, credited, unitPrice: dl.unit_price, rate, ...lineAmounts(credited, dl.unit_price, rate, decimals) });
     }
     const totals = { net: sumMoney(lines.map((l) => l.net), decimals), tax: sumMoney(lines.map((l) => l.tax), decimals), gross: sumMoney(lines.map((l) => l.gross), decimals) };
     const number = await nextNumber(w.c, 'SRT');
@@ -614,8 +599,10 @@ export async function salesModule(app: FastifyInstance, { core }: { core: Core }
     if (!r) throw notFound();
     const lines = (await w.c.query(
       `SELECT l.line_no AS "lineNo", d.number AS "deliveryNumber", v.sku, v.name, trim_scale(l.quantity)::text AS quantity, trim_scale(l.credited_quantity)::text AS "creditedQuantity",
-              l.unit_price::text AS "unitPrice", l.net::text AS net, l.tax::text AS tax, l.gross::text AS gross, bl.value::text AS "stockValue"
+              l.unit_price::text AS "unitPrice", l.net::text AS net, l.tax::text AS tax, l.gross::text AS gross, bl.value::text AS "stockValue",
+              item_units(v.product_id, ol.uom_id, ol.quantity, ol.entered_quantity) AS units
          FROM sales_return_lines l JOIN delivery_lines dl ON dl.tenant_id = l.tenant_id AND dl.id = l.delivery_line_id
+         JOIN sales_order_lines ol ON ol.tenant_id = dl.tenant_id AND ol.id = dl.order_line_id
          JOIN deliveries d ON d.tenant_id = dl.tenant_id AND d.id = dl.delivery_id JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
          LEFT JOIN business_posting_lines bl ON bl.tenant_id = l.tenant_id AND bl.id = l.posting_line_id WHERE l.return_id = $1 ORDER BY l.line_no`, [id])).rows;
     return { ...r, lines };
