@@ -248,8 +248,8 @@ export async function inventoryModule(app: FastifyInstance, { core }: { core: Co
         GROUP BY v.id, v.sku, v.name, u.code, pc.valuation_method, a.code HAVING sum(b.on_hand) > 0 ORDER BY v.sku`)).rows;
     const inTransit = (await w.c.query<{ v: string }>("SELECT coalesce(sum(total_value), 0)::text AS v FROM stock_transfers WHERE state = 'in_transit'")).rows[0]!.v;
     const gl = (await w.c.query<{ v: string }>(
-      `SELECT coalesce(sum(l.debit_base) - sum(l.credit_base), 0)::text AS v FROM journal_lines l JOIN journals j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
-         JOIN accounts a ON a.tenant_id = l.tenant_id AND a.id = l.account_id WHERE j.state IN ('posted', 'reversed') AND a.control_kind = 'inventory'`)).rows[0]!.v;
+      `SELECT coalesce(sum(b.debit_base) - sum(b.credit_base), 0)::text AS v FROM account_daily_balances b
+         JOIN accounts a ON a.tenant_id = b.tenant_id AND a.id = b.account_id WHERE a.control_kind = 'inventory'`)).rows[0]!.v;
     const inStock = sum(items.map((i) => String(i.value)), 4);
     const total = toUnits(inStock, 4) + toUnits(inTransit, 4);
     const diffUnits = total - toUnits(gl, 4);
