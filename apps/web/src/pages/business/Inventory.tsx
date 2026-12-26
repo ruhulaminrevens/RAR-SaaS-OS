@@ -6,9 +6,10 @@ import { api, errorText } from '../../lib/api.ts';
 import { isDecimal, money, sumDec, toUnits, fromUnits } from '../../lib/decimal.ts';
 import { fmtDate, useLoad } from '../../lib/useLoad.ts';
 import { Feedback, History, Pager, randomKey, today, useAction, type Paged } from './ui.tsx';
+import type { ItemUnit } from './units.tsx';
 
 interface Warehouse { id: string; code: string; name: string; branchId: string | null; branchCode: string | null; address: string | null; state: string; version: number; stockValue: string; itemsInStock: number }
-export interface Item { id: string; sku: string; name: string; baseUomId: string; baseUom: string; valuationMethod: string | null; configured: boolean; uoms: { id: string; code: string }[] | null }
+export interface Item { id: string; sku: string; name: string; baseUomId: string; baseUom: string; valuationMethod: string | null; configured: boolean; uoms: ItemUnit[] | null }
 
 const STATE_LABEL: Record<string, string> = { draft: 'Draft', pending_approval: 'Waiting for approval', posted: 'Posted', reversed: 'Reversed', in_transit: 'In transit', received: 'Received', active: 'Active', released: 'Released', expired: 'Expired' };
 const REASONS: [string, string][] = [['opening', 'Opening stock'], ['count', 'Stock count difference'], ['found', 'Stock found'], ['damage', 'Damaged'], ['expiry', 'Expired'], ['loss', 'Lost or stolen'], ['other', 'Other']];

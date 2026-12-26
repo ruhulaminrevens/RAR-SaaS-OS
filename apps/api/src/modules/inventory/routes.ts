@@ -171,9 +171,7 @@ export async function inventoryModule(app: FastifyInstance, { core }: { core: Co
     const items = (await w.c.query(
       `SELECT v.id, v.sku, v.name, p.base_uom_id AS "baseUomId", u.code AS "baseUom", pc.valuation_method AS "valuationMethod",
               (pc.inventory_account_id IS NOT NULL) AS configured,
-              (SELECT json_agg(json_build_object('id', x.id, 'code', x.code) ORDER BY x.code) FROM uoms x WHERE x.tenant_id = p.tenant_id AND (x.id = p.base_uom_id OR EXISTS (
-                 SELECT 1 FROM uom_conversions c WHERE c.tenant_id = p.tenant_id AND (c.product_id IS NULL OR c.product_id = p.id)
-                    AND ((c.from_uom_id = x.id AND c.to_uom_id = p.base_uom_id) OR (c.to_uom_id = x.id AND c.from_uom_id = p.base_uom_id))))) AS uoms
+              item_units(p.id) AS uoms
          FROM product_variants v JOIN products p ON p.tenant_id = v.tenant_id AND p.id = v.product_id
          JOIN uoms u ON u.tenant_id = p.tenant_id AND u.id = p.base_uom_id
          LEFT JOIN product_companies pc ON pc.tenant_id = p.tenant_id AND pc.company_id = current_company() AND pc.product_id = p.id

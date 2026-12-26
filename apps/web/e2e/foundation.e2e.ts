@@ -471,7 +471,7 @@ async function main() {
       await owner.getByLabel('Receive line 1 quantity').fill('12');
       await owner.getByRole('button', { name: 'Post goods receipt' }).click();
       await owner.getByText(/Received as GRN-\d{6}\./).waitFor();
-      await owner.getByRole('table', { name: 'Purchase order lines' }).getByRole('row').filter({ hasText: 'P-1002' }).getByRole('cell', { name: '8', exact: true }).waitFor();   // open 8
+      await owner.getByRole('table', { name: 'Purchase order lines' }).getByRole('row').filter({ hasText: 'P-1002' }).getByRole('cell', { name: '8 PCS', exact: true }).waitFor();   // open 8
       await owner.goto('/purchase/supplier-bills/new');
       await chooseText(owner, 'Supplier', 'V-0001');
       await owner.getByLabel('Supplier invoice number').fill('SUP-E2E-1');
@@ -508,7 +508,7 @@ async function main() {
       await owner.getByRole('button', { name: 'Post delivery' }).click();
       await owner.getByText(/Delivered as DLV-\d{6}\./).waitFor();
       const line = owner.getByRole('table', { name: 'Sales order lines' }).getByRole('row').filter({ hasText: 'P-1001' });
-      await line.getByRole('cell', { name: '1', exact: true }).nth(1).waitFor();   // delivered 1, reserved 1
+      await line.getByRole('cell', { name: '1 PCS', exact: true }).nth(1).waitFor();   // delivered 1, reserved 1
       await owner.goto('/invoicing/sales-invoices/new');
       await chooseText(owner, 'Customer', 'C-0001');
       await owner.getByLabel('Invoice line 1 quantity').fill('1');
@@ -516,6 +516,50 @@ async function main() {
       await owner.getByTestId('doc-total').filter({ hasText: '2,817.50' }).waitFor();
       await owner.getByTestId('doc-voucher').filter({ hasText: /^SI-/ }).waitFor();
       await owner.screenshot({ path: join(out, 's310-sales-invoice.png') });
+    });
+
+    await step('S320: cartons on an order, and a crossed credit limit warns with balance and limit without blocking', async () => {
+      await owner.goto('/catalog/products');
+      await owner.getByRole('cell', { name: 'P-1002' }).click();
+      await owner.getByRole('form', { name: 'Add alternate unit' }).getByLabel('PCS in one').fill('24');
+      await owner.getByRole('button', { name: 'Add alternate unit' }).click();
+      await owner.getByText('1 CTN = 24 PCS').waitFor();
+      const { ctx, page } = await newPage(browser);
+      failShots.push({ page, label: 'sales-cartons' });
+      await signIn(page, 'sales@demo.example');
+      await pick(page, 'DDL');
+      await page.goto('/sales/sales-orders/new');
+      await chooseText(page, 'Customer', 'C-0001');
+      // the invoice of the previous step is the closing balance
+      await page.getByTestId('party-balance').filter({ hasText: '2,817.50 Dr' }).waitFor();
+      await page.getByTestId('party-status').getByText('500,000.00').waitFor();
+      ok(await page.getByText(/Credit limit crossed/).count() === 0, 'warned below the limit');
+      await page.getByLabel('Warehouse').selectOption({ label: 'CTG · Chattogram depot' });
+      await chooseText(page, 'Price list', 'RETAIL');
+      await page.getByLabel('Order date').fill('2026-12-04');
+      await page.getByLabel('Narration').fill('Browser test cartons');
+      await itemLine(page, 1, 'P-1001', 'P-1001 · Sample Eau de Parfum 100 ml', '20');
+      await page.getByLabel('Line 1 unit', { exact: true }).selectOption({ label: 'CTN' });
+      await page.getByText('= 240 PCS').waitFor();
+      await page.screenshot({ path: join(out, 's320-order-cartons.png'), fullPage: true });
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await page.getByTestId('so-total').filter({ hasText: '676,200.00' }).waitFor();   // 240 x 2,450 + 15%
+      await page.getByText('20 CTN', { exact: true }).first().waitFor();
+      // 2,817.50 invoiced + 2,817.50 still open + 676,200.00 - 500,000.00
+      await page.getByRole('alert').filter({ hasText: /crossed by 181,835\.00 BDT with this entry.*only a warning/ }).waitFor();
+      await page.screenshot({ path: join(out, 's320-credit-warning.png'), fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(400);   // the menu slides away
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the order page scrolls sideways on a phone');
+      await page.screenshot({ path: join(out, 's320-credit-warning-phone.png'), fullPage: true });
+      failShots.pop(); await ctx.close();
+      // a collection entered as a journal shows the same position and the balance after the entry
+      await owner.goto('/accounting/journal-vouchers/new');
+      await owner.getByLabel('Line 1 account').selectOption({ label: '1130 Trade receivables' });
+      await owner.getByLabel('Line 1 party').selectOption({ label: 'C-0001 Alpha Traders (synthetic)' });
+      await owner.getByLabel('Line 1 credit').fill('1000');
+      await owner.getByTestId('party-status').getByText('1,817.50 Dr').waitFor();
+      await owner.screenshot({ path: join(out, 's320-journal-party.png'), fullPage: true });
     });
 
     await step('turn on MFA, then sign-in asks for the code', async () => {

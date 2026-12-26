@@ -5,7 +5,7 @@ import type pg from 'pg';
 import { dec, fromUnits, toUnits } from '../../lib/decimal.ts';
 import { domain, invalid } from '../../lib/problem.ts';
 import { optStr, str, uuid } from '../../lib/validate.ts';
-import { stockItem } from '../inventory/engine.ts';
+import { stockItem, toBaseQuantity } from '../inventory/engine.ts';
 import { db } from '../ledger/engine.ts';
 
 export const MAX_DOC_LINES = 200;
@@ -115,8 +115,11 @@ export async function activeWarehouseId(c: pg.PoolClient, id: string, path: stri
   return id;
 }
 
-/** Lines of a follow-up document: [{ <refKey>: uuid, quantity }] with positive base-unit quantities, no duplicates. */
-export function parseRefLines(raw: unknown, refKey: string): { ref: string; quantity: string }[] {
+/** Unit and quantity as entered, before conversion to the item's base unit. No unit = base unit. */
+export interface EnteredQuantity { quantity: unknown; uomId: string | null }
+
+/** Lines of a follow-up document: [{ <refKey>: uuid, quantity, uomId? }], no duplicates; see refQuantity for the quantity. */
+export function parseRefLines(raw: unknown, refKey: string): ({ ref: string } & EnteredQuantity)[] {
   if (!Array.isArray(raw) || raw.length === 0) throw invalid('lines are required');
   if (raw.length > MAX_DOC_LINES) throw invalid(`At most ${MAX_DOC_LINES} lines`);
   const seen = new Set<string>();
@@ -126,11 +129,34 @@ export function parseRefLines(raw: unknown, refKey: string): { ref: string; quan
     const ref = uuid(l[refKey], `lines[${i}].${refKey}`);
     if (seen.has(ref)) throw invalid(`lines[${i}].${refKey} appears twice`);
     seen.add(ref);
-    return { ref, quantity: dec(l.quantity, `lines[${i}].quantity`, { scale: 6, positive: true }) };
+    const uomId = l.uomId === undefined || l.uomId === null ? null : uuid(l.uomId, `lines[${i}].uomId`);
+    // without a unit the quantity needs no lookup, so a wrong one is refused before any other check
+    return { ref, uomId, quantity: uomId ? l.quantity : dec(l.quantity, `lines[${i}].quantity`, { scale: 6, positive: true }) };
   });
 }
 
-export interface OrderLineInput { variantId: string; quantity: string; unitPrice: string | null; description: string | null; priceOverrideReason: string | null }
+/** Unit columns of an order line `ol`, for refQuantity. */
+export const ORDER_UNIT = 'ol.uom_id AS order_uom, ol.quantity::text AS order_quantity, ol.entered_quantity::text AS order_entered';
+export interface OrderUnit { variant_id: string; order_uom: string | null; order_quantity: string; order_entered: string | null }
+
+/**
+ * Base quantity of a follow-up line (receipt, delivery, bill, invoice, return). In the unit of the order the content
+ * agreed on the order counts (10 CTN ordered as 120 PCS stay 12 PCS each), even if the item's conversion changed since.
+ */
+export async function refQuantity(c: pg.PoolClient, o: OrderUnit, l: EnteredQuantity, path: string): Promise<string> {
+  if (!l.uomId) return l.quantity as string;
+  if (l.uomId !== o.order_uom || o.order_entered === null) {
+    return (await toBaseQuantity(c, await stockItem(c, o.variant_id, path), l.uomId, l.quantity, path, { allowNegative: false })).quantity;
+  }
+  const u = (await c.query<{ decimals: number; code: string }>('SELECT decimals, code FROM uoms WHERE id = $1', [l.uomId])).rows[0]!;
+  const entered = dec(l.quantity, `${path}.quantity`, { scale: u.decimals, positive: true });
+  const n = toUnits(entered, 6) * toUnits(o.order_quantity, 6);
+  const d = toUnits(o.order_entered, 6);
+  if (n % d !== 0n) throw domain('uom_conversion_inexact', `${entered} ${u.code} is not an exact quantity in the base unit`);
+  return fromUnits(n / d, 6);
+}
+
+export interface OrderLineInput extends EnteredQuantity { variantId: string; unitPrice: string | null; description: string | null; priceOverrideReason: string | null }
 export function parseOrderLines(raw: unknown): OrderLineInput[] {
   if (!Array.isArray(raw) || raw.length === 0) throw invalid('lines are required');
   if (raw.length > MAX_DOC_LINES) throw invalid(`At most ${MAX_DOC_LINES} lines`);
@@ -138,14 +164,23 @@ export function parseOrderLines(raw: unknown): OrderLineInput[] {
     if (typeof x !== 'object' || x === null) throw invalid(`lines[${i}] must be an object`);
     const l = x as Record<string, unknown>;
     const p = `lines[${i}]`;
+    const uomId = l.uomId === undefined || l.uomId === null ? null : uuid(l.uomId, `${p}.uomId`);
     return {
-      variantId: uuid(l.variantId, `${p}.variantId`),
-      quantity: dec(l.quantity, `${p}.quantity`, { scale: 6, positive: true }),
+      variantId: uuid(l.variantId, `${p}.variantId`), uomId,
+      quantity: uomId ? l.quantity : dec(l.quantity, `${p}.quantity`, { scale: 6, positive: true }),
       unitPrice: l.unitPrice === undefined || l.unitPrice === null || l.unitPrice === '' ? null : dec(l.unitPrice, `${p}.unitPrice`, { scale: 4 }),
       description: optStr(l.description, `${p}.description`, { max: 300 }),
       priceOverrideReason: optStr(l.priceOverrideReason, `${p}.priceOverrideReason`, { max: 300 }),
     };
   });
+}
+
+/** Quantity of an order line in the base unit, with the alternate unit and quantity as entered (null = base unit). */
+export async function orderQuantity(c: pg.PoolClient, l: OrderLineInput, path: string): Promise<{ quantity: string; uomId: string | null; entered: string | null }> {
+  if (!l.uomId) return { quantity: l.quantity as string, uomId: null, entered: null };
+  const item = await stockItem(c, l.variantId, path);
+  const q = await toBaseQuantity(c, item, l.uomId, l.quantity, path, { allowNegative: false });
+  return q.uomId === item.base_uom_id ? { quantity: q.quantity, uomId: null, entered: null } : { quantity: q.quantity, uomId: q.uomId, entered: q.entered };
 }
 
 /** Links a posted document and its lines to the business posting (the only update the database allows). */

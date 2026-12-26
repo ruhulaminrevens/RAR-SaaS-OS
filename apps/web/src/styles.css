@@ -203,3 +203,14 @@ details.panel summary { cursor: pointer; font-weight: 600; }
 .table.lines input { width: 100%; min-width: 80px; }
 .panel select { max-width: 100%; min-width: 0; }
 .table td.ws-code { white-space: nowrap; }
+
+/* Balance and credit position on voucher entry screens; amber when the credit limit is crossed (a warning, not an error). */
+.party-status { border: 1px solid var(--border); border-radius: var(--r2); padding: 12px 16px; margin: 12px 0; }
+.party-status.over { border-color: var(--warning); border-left-width: 4px; }
+.party-status p { margin: 0 0 8px; }
+.party-status.over strong { color: var(--warning); }
+.party-status dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
+.party-status dt { font-size: 12px; color: var(--muted); }
+.party-status dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.block { display: block; }
+.lines td.unit, .lines th.unit { width: 96px; min-width: 96px; }

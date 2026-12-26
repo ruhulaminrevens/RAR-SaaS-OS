@@ -12,8 +12,9 @@ import { db } from '../ledger/engine.ts';
 import { body, date, history, idParam, ifMatch, oneOf, optDate, optUuid, paging, query, search } from '../masterdata/common.ts';
 import { postBusinessEvent, registerReversalGuard, reverseOrRequestBusinessPosting, type FinancePostingLine } from '../posting/engine.ts';
 import {
-  activeWarehouseId, addDays, currencyDecimals, idemKey, isZero, lineAmounts, linkPosting, minQty, mulRound, need, nextNumber, parseOrderLines,
-  parseRefLines, priorByKey, subQty, sumMoney, taxRate, tradeItem, tradeParty, tradeSettings,
+  activeWarehouseId, addDays, currencyDecimals, idemKey, isZero, lineAmounts, linkPosting, minQty, mulRound, need, nextNumber, orderQuantity,
+  ORDER_UNIT, parseOrderLines, parseRefLines, priorByKey, refQuantity, subQty, sumMoney, taxRate, tradeItem, tradeParty, tradeSettings,
+  type OrderUnit,
 } from './common.ts';
 
 const PO_LIST_STATES = ['all', 'draft', 'approved', 'closed', 'cancelled'] as const;
@@ -30,7 +31,8 @@ async function parseOrder(w: WorkCtx, b: Record<string, unknown>) {
     const item = await tradeItem(w.c, l.variantId, 'purchase', `lines[${i}].variantId`);
     if (l.unitPrice === null) throw invalid(`lines[${i}].unitPrice is required`, [{ path: `lines[${i}].unitPrice`, code: 'required', message: 'Enter the agreed price' }]);
     const rate = await taxRate(w.c, item.taxCodeId, orderDate);
-    lines.push({ ...l, unitPrice: l.unitPrice, taxCodeId: item.taxCodeId, ...lineAmounts(l.quantity, l.unitPrice, rate, decimals) });
+    const q = await orderQuantity(w.c, l, `lines[${i}]`);
+    lines.push({ ...l, ...q, unitPrice: l.unitPrice, taxCodeId: item.taxCodeId, ...lineAmounts(q.quantity, l.unitPrice, rate, decimals) });
   }
   return { supplierId: supplier.id, warehouseId, orderDate, expected, narration: str(b.narration, 'narration', { max: 500 }), lines,
     totals: { net: sumMoney(lines.map((l) => l.net), decimals), tax: sumMoney(lines.map((l) => l.tax), decimals), gross: sumMoney(lines.map((l) => l.gross), decimals) } };
@@ -40,24 +42,27 @@ type ParsedOrder = Awaited<ReturnType<typeof parseOrder>>;
 async function writeOrderLines(c: pg.PoolClient, id: string, o: ParsedOrder) {
   for (const [i, l] of o.lines.entries()) {
     await db(() => c.query(
-      `INSERT INTO purchase_order_lines (tenant_id, company_id, order_id, line_no, variant_id, quantity, unit_price, tax_code_id, net, description)
-       VALUES (current_tenant(), current_company(), $1, $2, $3, $4, $5, $6, $7, $8)`,
-      [id, i + 1, l.variantId, l.quantity, l.unitPrice, l.taxCodeId, l.net, l.description]));
+      `INSERT INTO purchase_order_lines (tenant_id, company_id, order_id, line_no, variant_id, quantity, unit_price, tax_code_id, net, description, uom_id, entered_quantity)
+       VALUES (current_tenant(), current_company(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [id, i + 1, l.variantId, l.quantity, l.unitPrice, l.taxCodeId, l.net, l.description, l.uomId, l.entered]));
   }
 }
 
 const PO_LINES = `SELECT l.id, l.line_no AS "lineNo", l.variant_id AS "variantId", v.sku, v.name, trim_scale(l.quantity)::text AS quantity,
     l.unit_price::text AS "unitPrice", l.net::text AS net, tc.code AS "taxCode", l.description,
     trim_scale(po_line_received(l.id))::text AS received,
-    trim_scale(l.quantity - po_line_received(l.id))::text AS "openQuantity"
+    trim_scale(l.quantity - po_line_received(l.id))::text AS "openQuantity",
+    l.uom_id AS "uomId", trim_scale(l.entered_quantity)::text AS "enteredQuantity", item_units(v.product_id, l.uom_id, l.quantity, l.entered_quantity) AS units
   FROM purchase_order_lines l JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
   LEFT JOIN tax_codes tc ON tc.tenant_id = l.tenant_id AND tc.id = l.tax_code_id WHERE l.order_id = $1 ORDER BY l.line_no`;
 
 const RECEIPT_LINES = `SELECT l.id, l.line_no AS "lineNo", l.order_line_id AS "orderLineId", l.variant_id AS "variantId", v.sku, v.name,
     trim_scale(l.quantity)::text AS quantity, l.unit_cost::text AS "unitCost", bl.value::text AS value,
     trim_scale(grn_line_billed(l.id))::text AS billed, trim_scale((grn_line_returned(l.id)).returned)::text AS returned,
-    trim_scale(l.quantity - grn_line_billed(l.id) - ((grn_line_returned(l.id)).returned - (grn_line_returned(l.id)).credited))::text AS "openToBill"
-  FROM goods_receipt_lines l JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
+    trim_scale(l.quantity - grn_line_billed(l.id) - ((grn_line_returned(l.id)).returned - (grn_line_returned(l.id)).credited))::text AS "openToBill",
+    item_units(v.product_id, ol.uom_id, ol.quantity, ol.entered_quantity) AS units
+  FROM goods_receipt_lines l JOIN purchase_order_lines ol ON ol.tenant_id = l.tenant_id AND ol.id = l.order_line_id
+  JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
   LEFT JOIN business_posting_lines bl ON bl.tenant_id = l.tenant_id AND bl.id = l.posting_line_id WHERE l.receipt_id = $1 ORDER BY l.line_no`;
 
 /** Posting state of a document, as shown to users: a document whose posting was reversed is reversed. */
@@ -278,11 +283,11 @@ export async function purchaseModule(app: FastifyInstance, { core }: { core: Cor
     const grni = need((await tradeSettings(w.c)).grni, 'goods received not invoiced (GRNI)');
     const lines = [];
     for (const [i, l] of parseRefLines(b.lines, 'orderLineId').entries()) {
-      const ol = (await w.c.query<{ variant_id: string; unit_price: string; order_id: string }>(
-        'SELECT variant_id, unit_price::text, order_id FROM purchase_order_lines WHERE id = $1', [l.ref])).rows[0];
+      const ol = (await w.c.query<OrderUnit & { unit_price: string; order_id: string }>(
+        `SELECT ol.variant_id, ol.unit_price::text, ol.order_id, ${ORDER_UNIT} FROM purchase_order_lines ol WHERE ol.id = $1`, [l.ref])).rows[0];
       if (!ol || ol.order_id !== orderId) throw domain('invalid_reference', 'Order line not found on this order', `lines[${i}].orderLineId`);
       await tradeItem(w.c, ol.variant_id, 'purchase', `lines[${i}]`);
-      lines.push({ orderLineId: l.ref, variantId: ol.variant_id, quantity: l.quantity, unitCost: ol.unit_price });
+      lines.push({ orderLineId: l.ref, variantId: ol.variant_id, quantity: await refQuantity(w.c, ol, l, `lines[${i}]`), unitCost: ol.unit_price });
     }
     const number = await nextNumber(w.c, 'GRN');
     const narration = optStr(b.narration, 'narration', { max: 500 }) ?? `Goods received on ${o.number}`;
@@ -345,7 +350,8 @@ export async function purchaseModule(app: FastifyInstance, { core }: { core: Cor
       `SELECT gl.id AS "receiptLineId", r.number AS "receiptNumber", r.receipt_date AS date, o.number AS "orderNumber", p.id AS "supplierId", p.code AS "supplierCode",
               v.sku, v.name, trim_scale(ol.quantity)::text AS ordered, ol.unit_price::text AS "orderPrice", trim_scale(gl.quantity)::text AS received,
               trim_scale(grn_line_billed(gl.id))::text AS billed, trim_scale((grn_line_returned(gl.id)).returned)::text AS returned,
-              trim_scale(gl.quantity - grn_line_billed(gl.id) - ((grn_line_returned(gl.id)).returned - (grn_line_returned(gl.id)).credited))::text AS "openToBill"
+              trim_scale(gl.quantity - grn_line_billed(gl.id) - ((grn_line_returned(gl.id)).returned - (grn_line_returned(gl.id)).credited))::text AS "openToBill",
+              item_units(v.product_id, ol.uom_id, ol.quantity, ol.entered_quantity) AS units
          FROM goods_receipt_lines gl JOIN goods_receipts r ON r.tenant_id = gl.tenant_id AND r.id = gl.receipt_id
          JOIN business_postings bp ON bp.tenant_id = r.tenant_id AND bp.id = r.posting_id AND bp.state = 'posted'
          JOIN purchase_order_lines ol ON ol.tenant_id = gl.tenant_id AND ol.id = gl.order_line_id
@@ -380,15 +386,18 @@ export async function purchaseModule(app: FastifyInstance, { core }: { core: Cor
     await w.c.query('SELECT 1 FROM goods_receipt_lines WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [refs.map((r) => r.ref)]);
     const lines = [];
     for (const [i, l] of refs.entries()) {
-      const gl = (await w.c.query<{ variant_id: string; unit_cost: string }>('SELECT variant_id, unit_cost::text FROM goods_receipt_lines WHERE id = $1', [l.ref])).rows[0];
+      const gl = (await w.c.query<OrderUnit & { unit_cost: string }>(
+        `SELECT gl.variant_id, gl.unit_cost::text, ${ORDER_UNIT} FROM goods_receipt_lines gl
+           JOIN purchase_order_lines ol ON ol.tenant_id = gl.tenant_id AND ol.id = gl.order_line_id WHERE gl.id = $1`, [l.ref])).rows[0];
       if (!gl) throw domain('invalid_reference', 'Receipt line not found', `lines[${i}].receiptLineId`);
       const raw = (b.lines as Record<string, unknown>[])[i]!;
       // the supplier's price: must equal the PO price (3-way match, checked again by the database)
       const unitPrice = raw.unitPrice === undefined ? gl.unit_cost : dec(raw.unitPrice, `lines[${i}].unitPrice`, { scale: 4 });
       const item = await tradeItem(w.c, gl.variant_id, 'purchase', `lines[${i}]`);
       const rate = await taxRate(w.c, item.taxCodeId, on);
-      lines.push({ receiptLineId: l.ref, variantId: gl.variant_id, sku: item.sku, quantity: l.quantity, unitPrice, taxCodeId: item.taxCodeId, rate,
-        ...lineAmounts(l.quantity, unitPrice, rate, decimals) });
+      const quantity = await refQuantity(w.c, gl, l, `lines[${i}]`);
+      lines.push({ receiptLineId: l.ref, variantId: gl.variant_id, sku: item.sku, quantity, unitPrice, taxCodeId: item.taxCodeId, rate,
+        ...lineAmounts(quantity, unitPrice, rate, decimals) });
     }
     const totals = { net: sumMoney(lines.map((l) => l.net), decimals), tax: sumMoney(lines.map((l) => l.tax), decimals), gross: sumMoney(lines.map((l) => l.gross), decimals) };
     if (toUnits(totals.gross, decimals) === 0n) throw domain('zero_bill', 'A bill must have a value');
@@ -447,8 +456,10 @@ export async function purchaseModule(app: FastifyInstance, { core }: { core: Cor
     if (!b) throw notFound();
     const lines = (await w.c.query(
       `SELECT l.line_no AS "lineNo", l.receipt_line_id AS "receiptLineId", r.number AS "receiptNumber", o.number AS "orderNumber", v.sku, v.name,
-              trim_scale(l.quantity)::text AS quantity, l.unit_price::text AS "unitPrice", trim_scale(l.tax_rate)::text AS "taxRate", l.net::text AS net, l.tax::text AS tax, l.gross::text AS gross
+              trim_scale(l.quantity)::text AS quantity, l.unit_price::text AS "unitPrice", trim_scale(l.tax_rate)::text AS "taxRate", l.net::text AS net, l.tax::text AS tax, l.gross::text AS gross,
+              item_units(v.product_id, ol.uom_id, ol.quantity, ol.entered_quantity) AS units
          FROM supplier_bill_lines l JOIN goods_receipt_lines gl ON gl.tenant_id = l.tenant_id AND gl.id = l.receipt_line_id
+         JOIN purchase_order_lines ol ON ol.tenant_id = gl.tenant_id AND ol.id = gl.order_line_id
          JOIN goods_receipts r ON r.tenant_id = gl.tenant_id AND r.id = gl.receipt_id JOIN purchase_orders o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
          JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id WHERE l.bill_id = $1 ORDER BY l.line_no`, [id])).rows;
     return { ...b, lines, history: await history(w, `supplier-bill:${id}`), can: { reverse: b.state === 'posted' && w.can('purchase.supplier-bills.reverse') } };
@@ -487,18 +498,20 @@ export async function purchaseModule(app: FastifyInstance, { core }: { core: Cor
     await w.c.query('SELECT 1 FROM goods_receipt_lines WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [refs.map((r) => r.ref)]);
     const lines = [];
     for (const [i, l] of refs.entries()) {
-      const gl = (await w.c.query<{ variant_id: string; unit_cost: string; warehouse_id: string; billed: string; credited: string; last_rate: string | null }>(
-        `SELECT gl.variant_id, gl.unit_cost::text, r.warehouse_id, grn_line_billed(gl.id)::text AS billed, (grn_line_returned(gl.id)).credited::text AS credited,
+      const gl = (await w.c.query<OrderUnit & { unit_cost: string; warehouse_id: string; billed: string; credited: string; last_rate: string | null }>(
+        `SELECT gl.variant_id, ${ORDER_UNIT}, gl.unit_cost::text, r.warehouse_id, grn_line_billed(gl.id)::text AS billed, (grn_line_returned(gl.id)).credited::text AS credited,
                 (SELECT bl.tax_rate::text FROM supplier_bill_lines bl JOIN supplier_bills sb ON sb.tenant_id = bl.tenant_id AND sb.id = bl.bill_id
                   WHERE bl.receipt_line_id = gl.id AND trade_live(sb.posting_id) ORDER BY sb.bill_date DESC, sb.number DESC LIMIT 1) AS last_rate
-           FROM goods_receipt_lines gl JOIN goods_receipts r ON r.tenant_id = gl.tenant_id AND r.id = gl.receipt_id WHERE gl.id = $1`, [l.ref])).rows[0];
+           FROM goods_receipt_lines gl JOIN goods_receipts r ON r.tenant_id = gl.tenant_id AND r.id = gl.receipt_id
+           JOIN purchase_order_lines ol ON ol.tenant_id = gl.tenant_id AND ol.id = gl.order_line_id WHERE gl.id = $1`, [l.ref])).rows[0];
       if (!gl) throw domain('invalid_reference', 'Receipt line not found', `lines[${i}].receiptLineId`);
       const item = await tradeItem(w.c, gl.variant_id, 'purchase', `lines[${i}]`);
+      const quantity = await refQuantity(w.c, gl, l, `lines[${i}]`);
       const open = subQty(gl.billed, gl.credited);
-      const credited = toUnits(open, 6) > 0n ? minQty(l.quantity, open) : '0';
+      const credited = toUnits(open, 6) > 0n ? minQty(quantity, open) : '0';
       const rate = gl.last_rate ?? '0';
-      lines.push({ receiptLineId: l.ref, variantId: gl.variant_id, sku: item.sku, warehouseId: gl.warehouse_id, quantity: l.quantity, credited, unitPrice: gl.unit_cost, rate,
-        uncreditedValue: mulRound(subQty(l.quantity, credited), 6, gl.unit_cost, 4, decimals), ...lineAmounts(credited, gl.unit_cost, rate, decimals) });
+      lines.push({ receiptLineId: l.ref, variantId: gl.variant_id, sku: item.sku, warehouseId: gl.warehouse_id, quantity, credited, unitPrice: gl.unit_cost, rate,
+        uncreditedValue: mulRound(subQty(quantity, credited), 6, gl.unit_cost, 4, decimals), ...lineAmounts(credited, gl.unit_cost, rate, decimals) });
     }
     const totals = { net: sumMoney(lines.map((l) => l.net), decimals), tax: sumMoney(lines.map((l) => l.tax), decimals), gross: sumMoney(lines.map((l) => l.gross), decimals) };
     const number = await nextNumber(w.c, 'PRT');
@@ -563,8 +576,10 @@ export async function purchaseModule(app: FastifyInstance, { core }: { core: Cor
     if (!r) throw notFound();
     const lines = (await w.c.query(
       `SELECT l.line_no AS "lineNo", g.number AS "receiptNumber", v.sku, v.name, trim_scale(l.quantity)::text AS quantity, trim_scale(l.credited_quantity)::text AS "creditedQuantity",
-              l.unit_price::text AS "unitPrice", l.net::text AS net, l.tax::text AS tax, l.gross::text AS gross, bl.value::text AS "stockValue"
+              l.unit_price::text AS "unitPrice", l.net::text AS net, l.tax::text AS tax, l.gross::text AS gross, bl.value::text AS "stockValue",
+              item_units(v.product_id, ol.uom_id, ol.quantity, ol.entered_quantity) AS units
          FROM purchase_return_lines l JOIN goods_receipt_lines gl ON gl.tenant_id = l.tenant_id AND gl.id = l.receipt_line_id
+         JOIN purchase_order_lines ol ON ol.tenant_id = gl.tenant_id AND ol.id = gl.order_line_id
          JOIN goods_receipts g ON g.tenant_id = gl.tenant_id AND g.id = gl.receipt_id JOIN product_variants v ON v.tenant_id = l.tenant_id AND v.id = l.variant_id
          LEFT JOIN business_posting_lines bl ON bl.tenant_id = l.tenant_id AND bl.id = l.posting_line_id WHERE l.return_id = $1 ORDER BY l.line_no`, [id])).rows;
     return { ...r, lines };
